@@ -17,7 +17,8 @@
   #money.bump { animation: bump .25s ease; }
   @keyframes bump { 0%{transform:translateX(-50%) scale(1)} 40%{transform:translateX(-50%) scale(1.15)} 100%{transform:translateX(-50%) scale(1)} }
   #bag { left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 10px); font-size:15px; padding:6px 12px; }
-  #btns { position:absolute; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 10px); display:flex; gap:8px; pointer-events:auto; }
+  .btn.on { background:#2e7d32; border-color:#8dff7a; }
+  #btns { position:absolute; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 10px); display:grid; grid-template-columns: repeat(2, 42px); gap:8px; pointer-events:auto; }
   .btn { width:42px; height:42px; border-radius:50%; border:2px solid rgba(255,255,255,.18); background:rgba(28,36,28,.78); color:#fff; font-size:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; }
   .btn:active { transform:scale(.92); }
   .btn.off { opacity:.45; }
@@ -76,6 +77,7 @@
   <div id="btns">
     <button class="btn" id="musicBtn" title="Müzik">🎵</button>
     <button class="btn" id="muteBtn" title="Ses">🔊</button>
+    <button class="btn" id="ecoBtn" title="Pil modu">⚡</button>
     <button class="btn" id="resetBtn" title="Sıfırla">↺</button>
   </div>
   <button id="dismount">🚶 Traktörden in</button>
@@ -102,14 +104,16 @@ const SAVE_KEY = 'ciftlik-kosusu-v2';
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48 };
 const C = { grass: 0x6cc04a, soil: 0x5a371c, dirt: 0xd4a469, wood: 0xb5773f, woodDark: 0x7d4a1f, hay: 0xf2c75c };
-const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.6 : 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: isMobile ? 'default' : 'high-performance' });
+const BASE_DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2); let curDpr = BASE_DPR;
+renderer.setPixelRatio(curDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+if (isMobile) renderer.shadowMap.autoUpdate = false; // telefonda gölge haritası iki karede bir yenilenir
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -134,6 +138,17 @@ function rbGeo(w, h, d) { const k = w + '|' + h + '|' + d; if (!geoCache.has(k))
 function box(w, h, d, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(rbGeo(w, h, d), mat(color)); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; }
 function cyl(rt, rb, h, color, x = 0, y = 0, z = 0, seg = 12) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color)); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; }
 function sphere(r, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color)); m.position.set(x, y, z); m.castShadow = true; return m; }
+// ---------- bake: bir grubun sabit, tek renkli parçalarını köşe renkli tek bir geometriye birleştirir (çizim çağrısı başına 1 yerine N parça) ----------
+const bakedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+function bakeable(o, exclude) { return o.isMesh && !o.isInstancedMesh && o.material && o.material.isMeshStandardMaterial && !o.material.map && !o.material.transparent && o.material.roughness === 0.9 && o.material.metalness === 0 && !exclude.includes(o); }
+function bakeStatic(parent, exclude = []) {
+  const picks = parent.children.filter(o => bakeable(o, exclude)); if (picks.length < 2) return null;
+  const geos = picks.map(o => { o.updateMatrix(); const ge = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); for (const k of Object.keys(ge.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') ge.deleteAttribute(k); const n = ge.attributes.position.count, col = new Float32Array(n * 3), c = o.material.color; for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } ge.setAttribute('color', new THREE.BufferAttribute(col, 3)); return ge; });
+  const merged = mergeGeometries(geos, false); geos.forEach(g => g.dispose()); if (!merged) return null;
+  for (const o of picks) parent.remove(o);
+  const m = new THREE.Mesh(merged, bakedMat); m.castShadow = true; m.receiveShadow = true; m.userData.baked = true; parent.add(m); return m;
+}
+function disposeBaked(root) { root.traverse(o => { if (o.userData && o.userData.baked) o.geometry.dispose(); }); }
 function cone(r, h, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(color)); m.position.set(x, y, z); m.castShadow = true; return m; }
 function flat(w, d, material, x, z, y = 0.02) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p); return p; }
 const lerpF = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -293,7 +308,7 @@ dirt(11, 13, 8, 8.5); dirt(3.2, 40, 0, -5); dirt(12, 3.2, -4, 4.6); dirt(9, 3.2,
 function tree(x, z, s = 1) {
   const g = new THREE.Group(); g.add(cyl(0.2 * s, 0.28 * s, 1.3 * s, C.woodDark, 0, 0.65 * s, 0));
   g.add(sphere(1.2 * s, 0x3f9b3a, 0, 2.1 * s, 0), sphere(0.85 * s, 0x55b04d, 0.55 * s, 2.7 * s, 0.2 * s), sphere(0.75 * s, 0x4aa844, -0.55 * s, 2.6 * s, -0.3 * s), sphere(0.6 * s, 0x62bd57, 0.1 * s, 3.2 * s, -0.1 * s));
-  g.position.set(x, 0, z); scene.add(g);
+  bakeStatic(g); g.position.set(x, 0, z); scene.add(g);
 }
 [[-18, 12, 1.2], [-16, -29, 1], [27, -16, 1.3], [27.5, 1, 1], [-20, -6, 0.9], [27, 15, 1.1], [-13, 18, 1], [8, -29, 1.2], [-4, -31, 0.9], [30, -8, 1.1], [-24, 6, 1.2], [14, 22, 1], [-10, 17, 0.9], [-19, -23, 1.1], [27, -24, 1.0], [-20, -14, 1.0], [20, -30, 1.1], [26, 8, 0.9], [22, 17, 1.0]].forEach(t => tree(...t));
 function hay(x, z, ry = 0) {
@@ -318,7 +333,7 @@ fenceLine(-16, 14, 24, 14); fenceLine(-16, -27, -16, 14); fenceLine(24, -27, 24,
 const AVOID = [[-11.5, -3, -15, 4.2], [2.4, 12.6, -20.5, -4.3], [-15, -6.8, 6.8, 14], [1.8, 13.2, 2, 13.5], [-2, 2, -27, 14], [-10.6, 2.6, 2.6, 6.8], [-8.2, 0.4, -26, -19.6], [-7.2, 6, 6, 13.4], [12, 15.2, -6, 0.4], [10.4, 13.6, -17.8, -14.2], [9.4, 12.6, 6.8, 10.2], [1.4, 4.6, -24.8, -21.2], [-15.5, -11.5, -26, -21.5], [8.5, 12.5, -14.6, -11.8], [16, 23.2, -6.4, 3.2], [15.4, 23.5, -14.2, -8], [13, 16, 1, 4], [13, 16, -12.6, -9.4], [13.2, 22.8, 2.8, 6.4]];
 const spotOk = (x, z) => !AVOID.some(r => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
 function scatter(geom, material, count, colors, place) {
-  const im = new THREE.InstancedMesh(geom, material, count); im.castShadow = true; im.receiveShadow = true; const M = new THREE.Matrix4(), col = new THREE.Color();
+  const im = new THREE.InstancedMesh(geom, material, count); im.castShadow = !isMobile; im.receiveShadow = true; const M = new THREE.Matrix4(), col = new THREE.Color();
   for (let i = 0; i < count; i++) { const sp = place(); M.compose(new THREE.Vector3(sp.x, sp.y, sp.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(0, Math.PI * 2)), new THREE.Vector3(sp.s, sp.s * rnd(0.8, 1.3), sp.s)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(colors[Math.floor(Math.random() * colors.length)])); }
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; scene.add(im); return im;
 }
@@ -330,7 +345,7 @@ fi = 0; scatter(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMate
 // Kayalar ve çalılar
 function rock(x, z, s) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 * s, 0), mat(0x9aa39a)); m.position.set(x, 0.25 * s, z); m.scale.y = 0.65; m.rotation.y = rnd(0, 3); m.castShadow = m.receiveShadow = true; scene.add(m); }
 [[-17.5, 2, 1.2], [-18.2, 2.9, 0.7], [25.6, -3, 1.0], [26.4, -2.2, 0.6], [-17, -30, 1.3], [12, 16.5, 0.9], [-6, 16.2, 1.1], [26, 8, 0.8], [16, -29.5, 1.0]].forEach(r => rock(...r));
-function bush(x, z, s = 1) { const g = new THREE.Group(); g.add(sphere(0.7 * s, 0x4caf50, 0, 0.5 * s, 0), sphere(0.5 * s, 0x58b542, 0.55 * s, 0.4 * s, 0.2 * s), sphere(0.45 * s, 0x43a047, -0.5 * s, 0.38 * s, -0.15 * s)); g.position.set(x, 0, z); scene.add(g); }
+function bush(x, z, s = 1) { const g = new THREE.Group(); g.add(sphere(0.7 * s, 0x4caf50, 0, 0.5 * s, 0), sphere(0.5 * s, 0x58b542, 0.55 * s, 0.4 * s, 0.2 * s), sphere(0.45 * s, 0x43a047, -0.5 * s, 0.38 * s, -0.15 * s)); g.position.set(x, 0, z); bakeStatic(g); scene.add(g); }
 [[-17, 9, 1], [25.2, 11, 1.1], [-17.5, -11, 0.9], [25.3, -21, 1], [-13.5, 15.6, 0.9], [3, 15.8, 1], [25.4, -9.5, 0.8], [-17.3, -17.5, 1], [18, 15.7, 0.9], [8, -28.6, 1]].forEach(b => bush(...b));
 // Yel değirmeni
 const windmills = [];
@@ -340,6 +355,7 @@ function windmill(x, z) {
   g.add(box(0.9, 1.3, 0.1, 0x7a4b22, 0, 0.7, 1.12));
   const hub = new THREE.Group(); hub.position.set(0, 4.7, 1.4); g.add(hub); hub.add(cyl(0.18, 0.18, 0.3, 0x5d4037, 0, 0, 0)); hub.children[0].rotation.x = Math.PI / 2;
   for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; arm.add(box(0.42, 2.8, 0.05, 0xfdfdfd, 0.1, 1.55, 0), box(0.1, 2.9, 0.09, 0x8d6e63, -0.14, 1.5, 0)); hub.add(arm); }
+  bakeStatic(g); for (const arm of hub.children) if (arm.isGroup) bakeStatic(arm);
   windmills.push(hub);
 }
 windmill(-13.5, -23.8);
@@ -422,13 +438,24 @@ const geo = {
   straw: new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5), grain: new THREE.SphereGeometry(0.05, 6, 5), band: new THREE.CylinderGeometry(0.075, 0.075, 0.08, 8), sack: new THREE.SphereGeometry(0.21, 12, 10), sackTop: new THREE.CylinderGeometry(0.05, 0.08, 0.1, 8),
   cash: new RoundedBoxGeometry(0.62, 0.16, 0.34, 2, 0.04), cashBand: new THREE.BoxGeometry(0.2, 0.17, 0.35),
 };
+const itemBake = new Map();
 function makeItem(type) {
+  const g = buildItemRaw(type); let ge = itemBake.get(type);
+  if (ge === undefined) { const m = bakeStatic(g); ge = m ? m.geometry : null; itemBake.set(type, ge); return g; }
+  if (ge) { for (const o of g.children.filter(o => bakeable(o, []))) g.remove(o); const m = new THREE.Mesh(ge, bakedMat); m.castShadow = true; g.add(m); }
+  return g;
+}
+function buildItemRaw(type) {
   const g = new THREE.Group(); g.userData.type = type;
   if (type === 'corn') {
     const c = new THREE.Mesh(geo.corn, kernelMat); c.rotation.z = Math.PI / 2; c.castShadow = true; g.add(c);
     const tip = new THREE.Mesh(geo.cornTip, mat(0xf3c021)); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.4; g.add(tip);
-    const husk = new THREE.Mesh(geo.cornHusk, cornGreenMat); husk.rotation.z = Math.PI / 2; husk.position.x = -0.44; g.add(husk);
-    for (const [ry, rz] of [[0, 0.55], [2.1, 0.55], [4.2, 0.55]]) { const h2 = new THREE.Mesh(geo.cornHusk2, cornGreenMat); h2.position.x = -0.28; h2.rotation.set(0, ry, Math.PI / 2 - rz); h2.rotateY(ry); g.add(h2); }
+    if (!geo.cornHuskAll) { // kabuk + 3 yaprak tek geometri: ürün başına 6 yerine 3 çizim
+      const parts = []; const hk = new THREE.Mesh(geo.cornHusk); hk.rotation.z = Math.PI / 2; hk.position.x = -0.44; parts.push(hk);
+      for (const [ry, rz] of [[0, 0.55], [2.1, 0.55], [4.2, 0.55]]) { const h2 = new THREE.Mesh(geo.cornHusk2); h2.position.x = -0.28; h2.rotation.set(0, ry, Math.PI / 2 - rz); h2.rotateY(ry); parts.push(h2); }
+      geo.cornHuskAll = mergeGeometries(parts.map(m => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); }));
+    }
+    g.add(new THREE.Mesh(geo.cornHuskAll, cornGreenMat));
   } else if (type === 'milk') {
     const b = new THREE.Mesh(geo.milk, mat(0xf7f7f7)); b.position.y = 0.21; b.castShadow = true; g.add(b);
     const cap = new THREE.Mesh(geo.milkCap, mat(0x3b82f6)); cap.position.y = 0.46; g.add(cap);
@@ -456,8 +483,8 @@ function makeItem(type) {
 
 // ---------- depo ----------
 class Store {
-  constructor(parent, { cols = 3, rows = 2, dx = 0.6, dz = 0.5, dy = 0.3, origin = new THREE.Vector3(), max = 12, type = null, rotY = 0, alt = false }) {
-    Object.assign(this, { parent, cols, rows, dx, dz, dy, origin, max, type, rotY, alt }); this.items = []; this.reserved = 0;
+  constructor(parent, { cols = 3, rows = 2, dx = 0.6, dz = 0.5, dy = 0.3, origin = new THREE.Vector3(), max = 12, type = null, rotY = 0, alt = false, visMax = 9999 }) {
+    Object.assign(this, { parent, cols, rows, dx, dz, dy, origin, max, type, rotY, alt, visMax }); this.items = []; this.reserved = 0;
   }
   get count() { return this.items.length; }
   canAccept() { return this.items.length + this.reserved < this.max; }
@@ -465,9 +492,10 @@ class Store {
     const per = this.cols * this.rows, layer = Math.floor(i / per), r = Math.floor((i % per) / this.cols), c = i % this.cols;
     return new THREE.Vector3(this.origin.x + (c - (this.cols - 1) / 2) * this.dx, this.origin.y + layer * this.dy, this.origin.z + (r - (this.rows - 1) / 2) * this.dz);
   }
-  slotWorld(i) { return this.parent.localToWorld(this.slotLocal(i)); }
-  add(mesh) { this.parent.add(mesh); const i = this.items.length; mesh.position.copy(this.slotLocal(i)); mesh.rotation.set(0, this.rotY + (this.alt && Math.floor(i / (this.cols * this.rows)) % 2 ? Math.PI / 2 : 0), 0); this.items.push(mesh); pop(mesh, 1.3); }
-  take() { const m = this.items.pop(); if (!m) return null; const wp = m.getWorldPosition(new THREE.Vector3()); this.parent.remove(m); scene.add(m); m.position.copy(wp); return m; }
+  slotWorld(i) { return this.parent.localToWorld(this.slotLocal(Math.min(i, this.visMax - 1))); }
+  // visMax üstündeki ürünler sayılır ama çizilmez: bankoda yüzlerce ürün birikince çizim maliyeti sabit kalır
+  add(mesh) { this.parent.add(mesh); const i = this.items.length; mesh.position.copy(this.slotLocal(Math.min(i, this.visMax - 1))); mesh.rotation.set(0, this.rotY + (this.alt && Math.floor(i / (this.cols * this.rows)) % 2 ? Math.PI / 2 : 0), 0); mesh.visible = i < this.visMax; this.items.push(mesh); if (mesh.visible) pop(mesh, 1.3); }
+  take() { const m = this.items.pop(); if (!m) return null; m.visible = true; const wp = m.getWorldPosition(new THREE.Vector3()); this.parent.remove(m); scene.add(m); m.position.copy(wp); return m; }
   receive(mesh, from, dur = 0.3) { this.reserved++; const idx = this.items.length + this.reserved - 1; fly(mesh, from, () => this.slotWorld(idx), dur, (m) => { this.reserved--; this.add(m); }); }
 }
 
@@ -520,6 +548,7 @@ function makeHuman({ dress = 0xe84a5f, pants = 0x3a4a6b, skin = 0xf1c7a3, hair =
   const armPiv = (x) => { const p = new THREE.Group(); p.position.set(x, 1.05 - 0.44, 0); p.add(cyl(0.085, 0.075, 0.5, skin, 0, -0.25, 0)); p.add(sphere(0.09, skin, 0, -0.5, 0)); torso.add(p); return p; };
   const legL = legPiv(-0.15), legR = legPiv(0.15), armL = armPiv(-0.38), armR = armPiv(0.38);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.014; g.add(shadow);
+  bakeStatic(torso, [body]); for (const p of [legL, legR, armL, armR]) bakeStatic(p);
   return { group: g, torso, legL, legR, armL, armR, body };
 }
 
@@ -737,12 +766,12 @@ function buildMill() {
   g.add(cyl(1.2, 1.55, 3.4, 0xe9dccb, 0, 1.7, 0, 12)); g.add(cyl(0.1, 1.45, 1.3, 0xc0392b, 0, 4.05, 0, 12));
   g.add(box(0.8, 1.3, 0.1, 0x6d4c41, 0, 0.65, 1.42)); g.add(box(0.5, 0.5, 0.08, 0x9ad0f5, 0, 2.2, 1.42));
   const hub = new THREE.Group(); hub.position.set(0, 2.9, 1.75); g.add(hub); const axle = cyl(0.16, 0.16, 0.5, 0x5d4037, 0, 0, 0); axle.rotation.x = Math.PI / 2; hub.add(axle);
-  for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; arm.add(box(0.5, 2.4, 0.05, 0xfdfdfd, 0.12, 1.35, 0), box(0.1, 2.5, 0.09, 0x8d6e63, -0.18, 1.3, 0)); hub.add(arm); }
+  for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; arm.add(box(0.5, 2.4, 0.05, 0xfdfdfd, 0.12, 1.35, 0), box(0.1, 2.5, 0.09, 0x8d6e63, -0.18, 1.3, 0)); bakeStatic(arm); hub.add(arm); }
   const shelf = (x) => { const sh = new THREE.Group(); sh.position.set(x, 0, 0.6); g.add(sh); sh.add(box(1.3, 0.1, 1.2, C.wood, 0, 0.75, 0)); [[-0.55, -0.5], [0.55, 0.5], [0.55, -0.5], [-0.55, 0.5]].forEach(([a, b]) => sh.add(box(0.12, 0.75, 0.12, C.woodDark, a, 0.37, b))); return sh; };
   const inG = shelf(-3.2), outG = shelf(3.2);
   const inZone = new THREE.Vector3(millPos.x - 3.2, 0, millPos.z + 2.2), outZone = new THREE.Vector3(millPos.x + 3.2, 0, millPos.z + 2.2);
   flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('UN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
-  appear(g);
+  bakeStatic(g); appear(g);
   mill = {
     g, hub, timer: 0, inZone, outZone, bar: makeBar(g, 5.0, 1.0, 2.0, 0xf6f0e2),
     input: new Store(inG, { cols: 2, rows: 3, dx: 0.5, dz: 0.35, dy: 0.22, origin: new THREE.Vector3(0, 0.8, 0), max: UP.millMax(), type: 'wheat', alt: true }),
@@ -809,6 +838,7 @@ class Cow extends Animal {
     g.add(sphere(0.22, 0xf4b6c2, -0.3, 0.45, 0)); this.tail = new THREE.Group(); this.tail.position.set(-0.65, 1.25, 0); g.add(this.tail); const tail = cyl(0.03, 0.03, 0.6, 0xeeeeee, 0, -0.3, 0); this.tail.add(tail); this.tail.add(sphere(0.07, 0x333333, 0, -0.6, 0));
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.8, 16), new THREE.MeshBasicMaterial({ color: 0x000, transparent: true, opacity: 0.2 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.014; shadow.scale.x = 1.4; g.add(shadow);
     this.mouth = new THREE.Vector3(1.1, 1.0, 0); this.spawn = new THREE.Vector3(-0.3, 0.3, 0); this.barH = 2.0;
+    bakeStatic(g); bakeStatic(this.tail);
   }
   animIdle(dt) { this.tail.rotation.x = Math.sin(clock.elapsedTime * 2.5 + this.g.position.x) * 0.5; }
   animEat() { this.g.rotation.z = Math.sin(this.progress * 40) * 0.03; this.tail.rotation.x = Math.sin(this.progress * 60) * 0.6; }
@@ -826,7 +856,7 @@ function buildBarn() {
   fenceLine(pen.cx - pen.w / 2 + 2.6, pen.cz + pen.d / 2, pen.cx + pen.w / 2, pen.cz + pen.d / 2);
   const troughG = new THREE.Group(); troughG.position.set(pen.cx - pen.w / 2, 0, pen.cz); scene.add(troughG);
   troughG.add(box(1.0, 0.5, 2.6, C.wood, 0, 0.3, 0)); troughG.add(box(0.8, 0.1, 2.4, 0x5a3a1a, 0, 0.56, 0));
-  trough = new Store(troughG, { cols: 1, rows: 4, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.62, 0), max: 16, type: 'corn', rotY: Math.PI / 2 }); appear(troughG);
+  trough = new Store(troughG, { cols: 1, rows: 4, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.62, 0), max: 16, type: 'corn', rotY: Math.PI / 2 }); bakeStatic(troughG); appear(troughG);
   troughZone = new THREE.Vector3(pen.cx - pen.w / 2 - 1.2, 0, pen.cz);
   flat(2.2, 2.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), troughZone.x, troughZone.z, 0.03);
   const shelfG = new THREE.Group(); shelfG.position.set(pen.cx - pen.w / 2 + 1.1, 0, pen.cz + pen.d / 2 + 1.0); scene.add(shelfG);
@@ -856,6 +886,7 @@ class Chicken extends Animal {
     [[0.1, 0.08], [0.1, -0.08]].forEach(([x, z]) => { g.add(cyl(0.025, 0.025, 0.25, 0xffa726, x, 0.13, z)); g.add(box(0.16, 0.03, 0.12, 0xffa726, x + 0.04, 0.015, z)); });
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshBasicMaterial({ color: 0x000, transparent: true, opacity: 0.2 })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.014; g.add(shadow);
     this.mouth = new THREE.Vector3(0.6, 0.78, 0); this.spawn = new THREE.Vector3(-0.3, 0.3, 0); this.barH = 1.35;
+    bakeStatic(g, [this.head]);
   }
   animIdle(dt) { this.head.position.y = THREE.MathUtils.lerp(this.head.position.y, 0.82 + Math.abs(Math.sin(clock.elapsedTime * 9 + this.g.position.z)) * 0.05, lerpF(10, dt)); }
   animEat() { this.head.position.y = 0.82 - Math.abs(Math.sin(this.progress * 28)) * 0.18; }
@@ -871,7 +902,7 @@ function buildCoop() {
   fenceLine(L, B, R, B); fenceLine(L, T, L, B); fenceLine(R, T, R, B);
   // küçük kümes evi
   const houseG = new THREE.Group(); houseG.position.set(L + 1.4, 0, B - 1.3); scene.add(houseG);
-  houseG.add(box(1.8, 1.3, 1.6, 0xc0392b, 0, 0.65, 0)); houseG.add(box(2.1, 0.25, 1.9, 0x7a4b22, 0, 1.4, 0)); houseG.add(box(0.6, 0.7, 0.1, 0x3e2723, 0, 0.4, 0.82)); appear(houseG);
+  houseG.add(box(1.8, 1.3, 1.6, 0xc0392b, 0, 0.65, 0)); houseG.add(box(2.1, 0.25, 1.9, 0x7a4b22, 0, 1.4, 0)); houseG.add(box(0.6, 0.7, 0.1, 0x3e2723, 0, 0.4, 0.82)); bakeStatic(houseG); appear(houseG);
   const feederG = new THREE.Group(); feederG.position.set(coop.cx, 0, T); scene.add(feederG);
   feederG.add(box(2.6, 0.4, 0.9, C.wood, 0, 0.25, 0)); feederG.add(box(2.4, 0.1, 0.7, 0x5a3a1a, 0, 0.46, 0));
   coopFeeder = new Store(feederG, { cols: 4, rows: 1, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.52, 0), max: 12, type: 'corn' }); appear(feederG, 0.1);
@@ -895,13 +926,13 @@ stallG.add(box(7.4, 0.12, 1.5, 0xf0e6d2, 0, 0.96, 0));
 stallG.add(box(0.7, 0.5, 0.6, 0x9aa5b1, 3.1, 1.27, 0)); stallG.add(box(0.5, 0.3, 0.05, 0x4fc3f7, 3.1, 1.4, 0.31));
 
 const stallStores = {
-  corn: new Store(stallG, { cols: 4, rows: 3, dx: 0.5, dz: 0.4, dy: 0.27, origin: new THREE.Vector3(-2.8, 1.02, 0), max: 9999, type: 'corn', alt: true }),
-  wheat: new Store(stallG, { cols: 2, rows: 3, dx: 0.5, dz: 0.35, dy: 0.22, origin: new THREE.Vector3(-1.5, 1.02, 0), max: 9999, type: 'wheat', alt: true }),
-  milk: new Store(stallG, { cols: 3, rows: 3, dx: 0.38, dz: 0.4, dy: 0.5, origin: new THREE.Vector3(-0.5, 1.02, 0), max: 9999, type: 'milk' }),
-  egg: new Store(stallG, { cols: 3, rows: 3, dx: 0.3, dz: 0.36, dy: 0.24, origin: new THREE.Vector3(0.5, 1.02, 0), max: 9999, type: 'egg' }),
-  flour: new Store(stallG, { cols: 2, rows: 2, dx: 0.45, dz: 0.5, dy: 0.48, origin: new THREE.Vector3(1.45, 1.02, 0), max: 9999, type: 'flour' }),
-  cake: new Store(stallG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.3, origin: new THREE.Vector3(2.35, 1.02, 0), max: 9999, type: 'cake' }),
-  cheese: new Store(stallG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.28, origin: new THREE.Vector3(3.1, 1.52, 0), max: 9999, type: 'cheese' }),
+  corn: new Store(stallG, { cols: 4, rows: 3, dx: 0.5, dz: 0.4, dy: 0.27, origin: new THREE.Vector3(-2.8, 1.02, 0), max: 9999, visMax: 36, type: 'corn', alt: true }),
+  wheat: new Store(stallG, { cols: 2, rows: 3, dx: 0.5, dz: 0.35, dy: 0.22, origin: new THREE.Vector3(-1.5, 1.02, 0), max: 9999, visMax: 24, type: 'wheat', alt: true }),
+  milk: new Store(stallG, { cols: 3, rows: 3, dx: 0.38, dz: 0.4, dy: 0.5, origin: new THREE.Vector3(-0.5, 1.02, 0), max: 9999, visMax: 27, type: 'milk' }),
+  egg: new Store(stallG, { cols: 3, rows: 3, dx: 0.3, dz: 0.36, dy: 0.24, origin: new THREE.Vector3(0.5, 1.02, 0), max: 9999, visMax: 27, type: 'egg' }),
+  flour: new Store(stallG, { cols: 2, rows: 2, dx: 0.45, dz: 0.5, dy: 0.48, origin: new THREE.Vector3(1.45, 1.02, 0), max: 9999, visMax: 16, type: 'flour' }),
+  cake: new Store(stallG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.3, origin: new THREE.Vector3(2.35, 1.02, 0), max: 9999, visMax: 8, type: 'cake' }),
+  cheese: new Store(stallG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.28, origin: new THREE.Vector3(3.1, 1.52, 0), max: 9999, visMax: 8, type: 'cheese' }),
 };
 const SELL_ORDER = ['cake', 'cheese', 'flour', 'egg', 'milk', 'wheat', 'corn'];
 const stallZone = new THREE.Vector3(6.6, 0, 3.6);
@@ -930,7 +961,7 @@ function buildFactory() {
   const smoke = []; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshBasicMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.6 })); s.position.set(1.4, 4.2 + i * 0.6, -0.8); g.add(s); smoke.push({ s, t: i * 0.5 }); }
   const inZone = new THREE.Vector3(factoryPos.x - 3.2, 0, factoryPos.z + 2.2), outZone = new THREE.Vector3(factoryPos.x + 3.2, 0, factoryPos.z + 2.2);
   flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('SÜT'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
-  appear(g);
+  bakeStatic(g); appear(g);
   factory = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.4, 1.2, 2.0),
     input: new Store(inG, { cols: 2, rows: 2, dx: 0.5, dz: 0.5, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryMax(), type: 'milk' }),
@@ -965,7 +996,7 @@ function buildBakery() {
   const smoke = []; for (let i = 0; i < 4; i++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.6 })); sm.position.set(-1.5, 4.0 + i * 0.6, -0.7); g.add(sm); smoke.push({ s: sm, t: i * 0.5 }); }
   const inZone = new THREE.Vector3(bakeryPos.x - 3.4, 0, bakeryPos.z + 2.8), outZone = new THREE.Vector3(bakeryPos.x + 3.0, 0, bakeryPos.z + 2.8);
   flat(2.4, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('FIRIN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
-  appear(g);
+  bakeStatic(g); appear(g);
   bakery = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.3, 1.2, 2.0, 0xf48fb1),
     inEgg: new Store(inG, { cols: 2, rows: 2, dx: 0.32, dz: 0.4, dy: 0.24, origin: new THREE.Vector3(-0.5, 0.8, 0), max: UP.bakeryEggMax(), type: 'egg' }),
@@ -1026,7 +1057,7 @@ class Customer {
     this.state = 'leave'; this.bubble.visible = false; floatText(this.h.pos, happy ? '😊' : '😠', ''); this.hop = happy ? 0.45 : 0;
     customers.forEach(c => { if (c !== this && c.state === 'queue' && c.slot > this.slot) c.slot--; }); this.slot = 99;
   }
-  dispose() { scene.remove(this.h.g); }
+  dispose() { disposeBaked(this.h.g); scene.remove(this.h.g); }
 }
 function updateCustomers(dt) {
   spawnT -= dt; const inQueue = customers.filter(c => c.state === 'queue').length;
@@ -1233,7 +1264,7 @@ const levelOf = (e) => Math.floor(Math.sqrt(e / 150)) + 1;
 let shownLvl = levelOf(state.earned);
 function updateLevel() {
   const lvl = levelOf(state.earned), prev = 150 * (lvl - 1) * (lvl - 1), next = 150 * lvl * lvl;
-  lvlFill.style.width = Math.round((state.earned - prev) / (next - prev) * 100) + '%'; lvlTxt.textContent = 'Sv ' + lvl;
+  const w = Math.round((state.earned - prev) / (next - prev) * 100) + '%'; if (lvlFill.style.width !== w) lvlFill.style.width = w; const lt = 'Sv ' + lvl; if (lvlTxt.textContent !== lt) lvlTxt.textContent = lt;
   if (lvl > shownLvl) { shownLvl = lvl; toast('🎉 Seviye ' + lvl + '!'); sfx.buy(); burst(actor().pos.clone().setY(1.5), 0xffd84d, 24, 8); burst(actor().pos.clone().setY(1.5), 0xff6b81, 16, 7); }
 }
 const musicBtn = document.getElementById('musicBtn');
@@ -1350,11 +1381,41 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount };
+window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 const LIM = { xMin: -15.3, xMax: 23.3, zMin: -26.3, zMax: 13.3 };
-function frame() { requestAnimationFrame(frame); tick(Math.min(0.05, clock.getDelta())); }
+// ---------- performans: 60 FPS tavanı, dinamik çözünürlük, pil modu ----------
+const perf = { eco: false, frames: 0, ema: 16.7, slowT: 0, fastT: 0, warm: 0, lastRaf: 0 };
+try { perf.eco = localStorage.getItem('ciftlik-pil') === '1'; } catch (e) { }
+const ecoBtn = document.getElementById('ecoBtn');
+function setDpr(v) { v = Math.round(v * 100) / 100; if (v === curDpr) return; curDpr = v; renderer.setPixelRatio(curDpr); }
+function applyPerf() {
+  // pil modu: 30 FPS, gölgesiz, düşük çözünürlük. Işığın gölgesini kapatmak three.js'te programları kendiliğinden yeniler.
+  sun.castShadow = !perf.eco; renderer.shadowMap.enabled = !perf.eco;
+  if (!perf.eco && isMobile) renderer.shadowMap.needsUpdate = true;
+  setDpr(Math.min(curDpr, perf.eco ? 1 : BASE_DPR)); if (!perf.eco) setDpr(BASE_DPR);
+  ecoBtn.textContent = perf.eco ? '🔋' : '⚡'; ecoBtn.classList.toggle('on', perf.eco);
+}
+ecoBtn.addEventListener('click', () => { perf.eco = !perf.eco; try { localStorage.setItem('ciftlik-pil', perf.eco ? '1' : '0'); } catch (e) { } applyPerf(); toast(perf.eco ? 'Pil modu açık: 30 FPS, gölgesiz' : 'Pil modu kapalı'); });
+applyPerf();
+// Kare süresi uzun kalırsa (zayıf veya ısınıp yavaşlayan telefon) çözünürlüğü kademeli düşür, rahatlayınca geri yükselt.
+function perfSample(ms) {
+  perf.warm += ms; if (perf.warm < 4000) return; // açılıştaki shader derlemelerini sayma
+  perf.ema += (Math.min(ms, 100) - perf.ema) * 0.06;
+  const floor = 0.8, cap = perf.eco ? 1 : BASE_DPR;
+  if (perf.ema > 23) { perf.slowT += ms; perf.fastT = 0; if (perf.slowT > 2000 && curDpr > floor) { setDpr(Math.max(floor, curDpr - 0.15)); perf.slowT = 0; perf.ema = 16.7; } }
+  else if (perf.ema < 17.8) { perf.fastT += ms; perf.slowT = 0; if (perf.fastT > 8000 && curDpr < cap) { setDpr(Math.min(cap, curDpr + 0.1)); perf.fastT = 0; } }
+  else { perf.slowT = 0; perf.fastT = 0; }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const minGap = (perf.eco ? 1000 / 30 : 1000 / 60) - 2; // 120 Hz ekranlarda her ikinci kareyi atla
+  if (now - perf.lastRaf < minGap) return;
+  const gap = perf.lastRaf ? now - perf.lastRaf : 16.7; perf.lastRaf = now;
+  if (!document.hidden) perfSample(gap);
+  tick(Math.min(0.05, clock.getDelta()));
+}
 function tick(dt) {
   nowT = clock.elapsedTime;
   let dx = input.x, dz = input.z;
@@ -1384,8 +1445,9 @@ function tick(dt) {
   tmpV2.copy(ap).add(tmpV.set(0, 0, -1.2)); camera.lookAt(tmpV2);
   sun.position.copy(ap).add(tmpV.set(10, 22, 6)); sun.target.position.copy(ap);
   shownMoney += (state.money - shownMoney) * lerpF(10, dt); if (Math.abs(shownMoney - state.money) < 0.6) shownMoney = state.money;
-  moneyVal.textContent = Math.round(shownMoney).toLocaleString('tr-TR');
-  bagVal.textContent = (mounted ? '🚜 ' : '') + a.count() + '/' + a.capacity;
+  const mTxt = Math.round(shownMoney).toLocaleString('tr-TR'); if (moneyVal.textContent !== mTxt) moneyVal.textContent = mTxt;
+  const bTxt = (mounted ? '🚜 ' : '') + a.count() + '/' + a.capacity; if (bagVal.textContent !== bTxt) bagVal.textContent = bTxt;
+  if (isMobile && !perf.eco && (perf.frames++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   if (!window.__game.noRender) renderer.render(scene, camera);
 }
 window.__game.tick = tick;
