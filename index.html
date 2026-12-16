@@ -110,7 +110,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
-const GAME_VERSION = 19; // her yayında +1; version.json ile aynı olmalı
+const GAME_VERSION = 20; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48 };
 const C = { grass: 0x6cc04a, soil: 0x5a371c, dirt: 0xd4a469, wood: 0xb5773f, woodDark: 0x7d4a1f, hay: 0xf2c75c };
@@ -494,9 +494,37 @@ function buildItemRaw(type) {
 }
 
 // ---------- depo ----------
+// ---------- adet etiketi: rakam atlası bir kez çizilir; sayı değişince 4 karelik UV ve drawRange güncellenir, kare başına iş yok ----------
+const DIGIT_N = 10;
+function digitAtlasTex() { return cached('digits', () => canvasTex(640, 96, (x, w, h) => { x.font = 'bold 72px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,0.5)'; x.fillStyle = '#fff'; for (let d = 0; d < DIGIT_N; d++) { x.strokeText(String(d), d * 64 + 32, h / 2 + 3); x.fillText(String(d), d * 64 + 32, h / 2 + 3); } })); }
+function iconTex(t) { return cached('ico' + t, () => canvasTex(96, 96, (x, w, h) => { x.font = '62px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(EMOJI[t] || '•', w / 2, h / 2 + 4); })); }
+class CountLabel {
+  constructor(parent, type, pos) {
+    this.g = new THREE.Group(); this.g.position.copy(pos); this.g.quaternion.copy(camera.quaternion); this.g.visible = false; parent.add(this.g);
+    this.pill = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ color: 0x14241a, transparent: true, opacity: 0.78, depthTest: false })); this.pill.renderOrder = 8; this.g.add(this.pill);
+    this.ico = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: iconTex(type), transparent: true, depthTest: false })); this.ico.renderOrder = 9; this.ico.position.z = 0.002; this.g.add(this.ico);
+    const W = 0.26, H = 0.42, P = [], U = [], I = [];
+    for (let i = 0; i < 4; i++) { const x0 = i * W, b = i * 4; P.push(x0, -H / 2, 0, x0 + W, -H / 2, 0, x0 + W, H / 2, 0, x0, H / 2, 0); U.push(0, 0, 0, 0, 0, 0, 0, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2).setUsage(THREE.DynamicDrawUsage)); geo.setIndex(I);
+    this.digits = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: digitAtlasTex(), transparent: true, depthTest: false })); this.digits.renderOrder = 9; this.digits.position.z = 0.002; this.g.add(this.digits); this.n = -1; this.W = W;
+  }
+  set(n, show) {
+    this.g.visible = show; if (!show || n === this.n) return; this.n = n;
+    const s = String(Math.min(n, 9999)), len = s.length, uv = this.digits.geometry.attributes.uv;
+    for (let i = 0; i < len; i++) { const d = +s[i], u0 = d / DIGIT_N, u1 = (d + 1) / DIGIT_N, b = i * 4; uv.setXY(b, u0, 0); uv.setXY(b + 1, u1, 0); uv.setXY(b + 2, u1, 1); uv.setXY(b + 3, u0, 1); }
+    uv.needsUpdate = true; this.digits.geometry.setDrawRange(0, len * 6);
+    const total = 0.46 + len * this.W; this.pill.scale.x = total + 0.14; this.ico.position.x = -total / 2 + 0.22; this.digits.position.x = -total / 2 + 0.44;
+  }
+}
 class Store {
-  constructor(parent, { cols = 3, rows = 2, dx = 0.6, dz = 0.5, dy = 0.3, origin = new THREE.Vector3(), max = 12, type = null, rotY = 0, alt = false, visMax = 9999 }) {
-    Object.assign(this, { parent, cols, rows, dx, dz, dy, origin, max, type, rotY, alt, visMax }); this.items = []; this.reserved = 0;
+  constructor(parent, { cols = 3, rows = 2, dx = 0.6, dz = 0.5, dy = 0.3, origin = new THREE.Vector3(), max = 12, type = null, rotY = 0, alt = false, visMax = 9999, countLabel = false }) {
+    Object.assign(this, { parent, cols, rows, dx, dz, dy, origin, max, type, rotY, alt, visMax, countLabel }); this.items = []; this.reserved = 0;
+  }
+  // Çizilenden fazla stok birikince yığının üstünde adet etiketi: sayı değiştikçe sadece UV güncellenir, doku yüklenmez
+  syncLabel() {
+    if (!this.countLabel) return; const n = this.items.length, show = n > this.visMax;
+    if (!this.lbl) { if (!show) return; const top = this.slotLocal(this.visMax - 1); this.lbl = new CountLabel(this.parent, this.type, new THREE.Vector3(this.origin.x, top.y + 0.6, this.origin.z)); }
+    this.lbl.set(n, show);
   }
   get count() { return this.items.length; }
   canAccept() { return this.items.length + this.reserved < this.max; }
@@ -506,8 +534,8 @@ class Store {
   }
   slotWorld(i) { return this.parent.localToWorld(this.slotLocal(Math.min(i, this.visMax - 1))); }
   // visMax üstündeki ürünler sayılır ama çizilmez: bankoda yüzlerce ürün birikince çizim maliyeti sabit kalır
-  add(mesh) { this.parent.add(mesh); const i = this.items.length; mesh.position.copy(this.slotLocal(Math.min(i, this.visMax - 1))); mesh.rotation.set(0, this.rotY + (this.alt && Math.floor(i / (this.cols * this.rows)) % 2 ? Math.PI / 2 : 0), 0); mesh.visible = i < this.visMax; this.items.push(mesh); if (mesh.visible) pop(mesh, 1.3); }
-  take() { const m = this.items.pop(); if (!m) return null; m.visible = true; const wp = m.getWorldPosition(new THREE.Vector3()); this.parent.remove(m); scene.add(m); m.position.copy(wp); return m; }
+  add(mesh) { this.parent.add(mesh); const i = this.items.length; mesh.position.copy(this.slotLocal(Math.min(i, this.visMax - 1))); mesh.rotation.set(0, this.rotY + (this.alt && Math.floor(i / (this.cols * this.rows)) % 2 ? Math.PI / 2 : 0), 0); mesh.visible = i < this.visMax; this.items.push(mesh); if (mesh.visible) pop(mesh, 1.3); this.syncLabel(); }
+  take() { const m = this.items.pop(); if (!m) return null; this.syncLabel(); m.visible = true; const wp = m.getWorldPosition(new THREE.Vector3()); this.parent.remove(m); scene.add(m); m.position.copy(wp); return m; }
   receive(mesh, from, dur = 0.3) { this.reserved++; const idx = this.items.length + this.reserved - 1; fly(mesh, from, () => this.slotWorld(idx), dur, (m) => { this.reserved--; this.add(m); }); }
 }
 
@@ -650,23 +678,25 @@ const UP = {
   carrierCap: () => 8 + state.carrierLvl * 4,
   factoryTime: () => 2.5 / (1 + 0.35 * state.factoryLvl),
   factoryMax: () => 12 + state.factoryLvl * 4,
-  factoryInMax: () => 24 + state.factoryLvl * 8, // süt girişi: çıkışın iki katı
+  // Fabrika girişleri sınırsız; bu eşikler sadece işçilerin fazlasını tezgâha yönlendirdiği doluluk
+  factoryInSoft: () => 24 + state.factoryLvl * 8,
   queueLen: () => 5 + state.queueLvl,
   bakeryTime: () => 3.0 / (1 + 0.35 * state.bakeryLvl),
-  bakeryEggMax: () => 12 + state.bakeryLvl * 4,
-  bakeryCheeseMax: () => 6 + state.bakeryLvl * 2,
+  bakeryEggSoft: () => 12 + state.bakeryLvl * 4,
+  bakeryCheeseSoft: () => 6 + state.bakeryLvl * 2,
   bakeryMax: () => 8 + state.bakeryLvl * 4,
   millTime: () => 2.2 / (1 + 0.35 * state.millLvl),
   millMax: () => 12 + state.millLvl * 4,
+  millInSoft: () => 12 + state.millLvl * 4,
 };
 function applyUpgrades() {
   player.capacity = 10 + state.capLvl * 5; player.speed = 7.5 + state.speedLvl * 1.2;
   for (const f of farmers) f.speed = UP.farmerSpeed(); for (const f of wheatWorkers) f.speed = UP.farmerSpeed();
   if (tractor) { tractor.speed = UP.tractorSpeed(); tractor.capacity = UP.tractorCap(); }
   if (carrier) { carrier.speed = UP.carrierSpeed(); carrier.capacity = UP.carrierCap(); }
-  if (factory) { factory.input.max = UP.factoryInMax(); factory.output.max = UP.factoryMax(); }
-  if (bakery) { bakery.inEgg.max = UP.bakeryEggMax(); bakery.inCheese.max = UP.bakeryCheeseMax(); bakery.output.max = UP.bakeryMax(); }
-  if (mill) { mill.input.max = UP.millMax(); mill.output.max = UP.millMax(); }
+  if (factory) factory.output.max = UP.factoryMax();
+  if (bakery) bakery.output.max = UP.bakeryMax();
+  if (mill) mill.output.max = UP.millMax();
 }
 let tractor = null, mounted = false;
 let driver = null, driverT = 0; const drv = { st: 'harvest', dest: null, harvestT: 0, dropT: 0, toasted: false };
@@ -838,7 +868,7 @@ function buildMill() {
   bakeStatic(g); appear(g);
   mill = {
     g, hub, timer: 0, inZone, outZone, bar: makeBar(g, 5.0, 1.0, 2.0, 0xf6f0e2),
-    input: new Store(inG, { cols: 2, rows: 3, dx: 0.5, dz: 0.35, dy: 0.22, origin: new THREE.Vector3(0, 0.8, 0), max: UP.millMax(), type: 'wheat', alt: true }),
+    input: new Store(inG, { cols: 2, rows: 3, dx: 0.5, dz: 0.35, dy: 0.22, origin: new THREE.Vector3(0, 0.8, 0), max: 9999, visMax: 36, countLabel: true, type: 'wheat', alt: true }),
     output: new Store(outG, { cols: 2, rows: 2, dx: 0.5, dz: 0.5, dy: 0.48, origin: new THREE.Vector3(0, 0.8, 0), max: UP.millMax(), type: 'flour' }),
     update(dt) {
       const active = this.input.count >= 2 && this.output.canAccept(); this.bar.set(this.timer / UP.millTime(), active);
@@ -1042,7 +1072,7 @@ function buildFactory() {
   bakeStatic(g); appear(g);
   factory = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.4, 1.2, 2.0),
-    input: new Store(inG, { cols: 3, rows: 2, dx: 0.42, dz: 0.5, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryInMax(), type: 'milk' }),
+    input: new Store(inG, { cols: 3, rows: 2, dx: 0.42, dz: 0.5, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: 9999, visMax: 30, countLabel: true, type: 'milk' }),
     output: new Store(outG, { cols: 2, rows: 2, dx: 0.7, dz: 0.6, dy: 0.28, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryMax(), type: 'cheese' }),
     update(dt) {
       for (const sm of this.smoke) { sm.t += dt; if (sm.t > 2) sm.t = 0; sm.s.position.y = 4.2 + sm.t * 1.2; sm.s.position.x = 1.4 + Math.sin(sm.t * 3) * 0.2; sm.s.scale.setScalar(0.6 + sm.t * 0.5); sm.s.material.opacity = 0.6 * (1 - sm.t / 2); }
@@ -1077,8 +1107,8 @@ function buildBakery() {
   bakeStatic(g); appear(g);
   bakery = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.3, 1.2, 2.0, 0xf48fb1),
-    inEgg: new Store(inG, { cols: 2, rows: 2, dx: 0.32, dz: 0.4, dy: 0.24, origin: new THREE.Vector3(-0.5, 0.8, 0), max: UP.bakeryEggMax(), type: 'egg' }),
-    inCheese: new Store(inG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.28, origin: new THREE.Vector3(0.5, 0.8, 0), max: UP.bakeryCheeseMax(), type: 'cheese' }),
+    inEgg: new Store(inG, { cols: 2, rows: 2, dx: 0.32, dz: 0.4, dy: 0.24, origin: new THREE.Vector3(-0.5, 0.8, 0), max: 9999, visMax: 24, countLabel: true, type: 'egg' }),
+    inCheese: new Store(inG, { cols: 1, rows: 2, dx: 0.7, dz: 0.5, dy: 0.28, origin: new THREE.Vector3(0.5, 0.8, 0), max: 9999, visMax: 12, countLabel: true, type: 'cheese' }),
     output: new Store(outG, { cols: 2, rows: 2, dx: 0.62, dz: 0.6, dy: 0.3, origin: new THREE.Vector3(0, 0.8, 0), max: UP.bakeryMax(), type: 'cake' }),
     accepts(type) { return type === 'egg' ? this.inEgg.canAccept() : type === 'cheese' ? this.inCheese.canAccept() : false; },
     update(dt) {
@@ -1286,7 +1316,10 @@ function cornDest() {
   if (!fs.length) return { store: stallStores.corn, zone: stallZone };
   fs.sort((p, q) => (p.store.count + p.store.reserved) / p.store.max - (q.store.count + q.store.reserved) / q.store.max); return fs[0];
 }
-function wheatDest() { return (mill && mill.input.canAccept()) ? { store: mill.input, zone: mill.inZone } : { store: stallStores.wheat, zone: stallZone }; }
+function wantsMore(store, soft) { return store.canAccept() && store.count + store.reserved < soft; }
+const factoryWants = () => factory && wantsMore(factory.input, UP.factoryInSoft()), millWants = () => mill && wantsMore(mill.input, UP.millInSoft());
+const bakeryWants = (t) => bakery && (t === 'egg' ? wantsMore(bakery.inEgg, UP.bakeryEggSoft()) : wantsMore(bakery.inCheese, UP.bakeryCheeseSoft()));
+function wheatDest() { return millWants() ? { store: mill.input, zone: mill.inZone } : { store: stallStores.wheat, zone: stallZone }; }
 const IDLE_SPOT = { corn: new THREE.Vector3(-7, 0, 4.5), wheat: new THREE.Vector3(19.5, 0, 4.2) };
 function updateFarmer(farmer, dt) {
   const a = farmer.ai, crop = a.crop; a.t -= dt; const dest = crop === 'wheat' ? wheatDest : cornDest;
@@ -1333,9 +1366,9 @@ function updateCarrier(dt) {
     if (!type) { a.st = 'pick'; return; }
     let dest = stallStores[type], zone = stallZone;
     if (truck && truck.wants(type)) { dest = truck.acceptor(type); zone = truck.zone; }
-    else if (type === 'milk' && factory && factory.input.canAccept()) { dest = factory.input; zone = factory.inZone; }
-    else if (type === 'egg' && bakery && bakery.inEgg.canAccept()) { dest = bakery.inEgg; zone = bakery.inZone; }
-    else if (type === 'cheese' && bakery && bakery.inCheese.canAccept()) { dest = bakery.inCheese; zone = bakery.inZone; }
+    else if (type === 'milk' && factoryWants()) { dest = factory.input; zone = factory.inZone; }
+    else if (type === 'egg' && bakeryWants('egg')) { dest = bakery.inEgg; zone = bakery.inZone; }
+    else if (type === 'cheese' && bakeryWants('cheese')) { dest = bakery.inCheese; zone = bakery.inZone; }
     if (carrier.goTo(zone, dt, 0.7)) {
       if (!dest.canAccept()) { carrier.moveDir({ x: 0, z: 0 }, dt); return; }
       if (a.t <= 0) {
@@ -1542,7 +1575,7 @@ function interact(dt) {
 function guidance() {
   const a = actor(), p = a.pos;
   const hasMilk = a.count('milk') > 0, hasCorn = a.count('corn') > 0, hasCheese = a.count('cheese') > 0, hasEgg = a.count('egg') > 0, hasCake = a.count('cake') > 0, hasWheat = a.count('wheat') > 0, hasFlour = a.count('flour') > 0;
-  const toBakery = bakery && ((hasEgg && bakery.inEgg.canAccept()) || (hasCheese && bakery.inCheese.canAccept()));
+  const toBakery = bakery && ((hasEgg && bakeryWants('egg')) || (hasCheese && bakeryWants('cheese')));
   let target = null, hint = '';
   const feeders = [trough && { store: trough, zone: troughZone, hint: 'Mısırı ineklerin yemliğine boşalt.' }, trough2 && { store: trough2, zone: troughZone2, hint: 'Mısırı güney ahırının yemliğine boşalt.' }, coopFeeder && { store: coopFeeder, zone: coopZone, hint: 'Mısırı tavukların yemliğine boşalt.' }].filter(f => f && f.store.canAccept()).sort((f1, f2) => f1.zone.distanceToSquared(p) - f2.zone.distanceToSquared(p));
   const truckType = (truck && truck.st === 'loading' && state.order && a.count(state.order.type) > 0) ? state.order.type : null;
@@ -1550,9 +1583,9 @@ function guidance() {
   else if (hasCake) { target = stallZone; hint = 'Kekleri SAT alanına götür!'; }
   else if (toBakery) { target = bakery.inZone; hint = 'Yumurta ve peyniri fırına ver: kek çok pahalı!'; }
   else if (hasCheese || hasEgg || (hasMilk && !factory)) { target = stallZone; hint = hasEgg && !hasCheese ? 'Yumurtaları SAT alanına götür!' : 'Ürünleri SAT alanına götür!'; }
-  else if (hasMilk && factory) { target = factory.input.canAccept() ? factory.inZone : stallZone; hint = factory.input.canAccept() ? 'Sütü fabrikaya ver: peynir daha pahalı!' : 'Fabrika dolu, sütü SAT alanına götür.'; }
+  else if (hasMilk && factory) { const w = factoryWants(); target = w ? factory.inZone : stallZone; hint = w ? 'Sütü fabrikaya ver: peynir daha pahalı!' : 'Fabrikada yeterince süt var; istersen yine de ver, ya da SAT alanında sat.'; }
   else if (hasFlour) { target = stallZone; hint = 'Unu SAT alanına götür!'; }
-  else if (hasWheat && mill && mill.input.canAccept()) { target = mill.inZone; hint = 'Buğdayı değirmene ver: un daha pahalı!'; }
+  else if (hasWheat && millWants()) { target = mill.inZone; hint = 'Buğdayı değirmene ver: un daha pahalı!'; }
   else if (hasWheat) { target = stallZone; hint = 'Buğdayı SAT alanına götür!'; }
   else if (hasCorn && feeders.length) { target = feeders[0].zone; hint = feeders[0].hint; }
   else if (hasCorn) { target = stallZone; hint = stallStores.corn.canAccept() ? 'Mısırı SAT alanına götür!' : 'Tezgâh dolu, müşterileri bekle.'; }
