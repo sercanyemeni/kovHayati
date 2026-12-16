@@ -120,8 +120,10 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bdcf7); scene.fog = new THREE.Fog(0x9bdcf7, 42, 95);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
 const CAM_OFF = new THREE.Vector3(0, 15.5, 9.5);
+let zoom = 1; try { zoom = Math.min(1.6, Math.max(0.55, parseFloat(localStorage.getItem('ciftlik-zoom')) || 1)); } catch (e) { }
+function setZoom(z) { zoom = Math.min(1.6, Math.max(0.55, z)); }
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
-function camOff() { const a = innerWidth / innerHeight; return tmpV3.copy(CAM_OFF).multiplyScalar(a < 0.6 ? 1.6 : a < 0.8 ? 1.4 : a < 1.1 ? 1.15 : 1); }
+function camOff() { const a = innerWidth / innerHeight; return tmpV3.copy(CAM_OFF).multiplyScalar((a < 0.6 ? 1.6 : a < 0.8 ? 1.4 : a < 1.1 ? 1.15 : 1) * zoom); }
 
 scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x5f9c3c, 1.1));
 const sun = new THREE.DirectionalLight(0xfff0d6, 2.6);
@@ -656,6 +658,7 @@ function applyUpgrades() {
   if (mill) { mill.input.max = UP.millMax(); mill.output.max = UP.millMax(); }
 }
 let tractor = null, mounted = false;
+let driver = null, driverT = 0; const drv = { st: 'harvest', dest: null, harvestT: 0, dropT: 0, toasted: false };
 const actor = () => (mounted ? tractor : player);
 const blocks = []; // oyuncunun giremediği dikdörtgen alanlar (ahır, kümes)
 
@@ -1083,14 +1086,16 @@ class Pad {
   update(dt) {
     const vis = this.visibleFn() && this.price() !== 'MAX'; this.g.visible = vis; if (!vis) return;
     const price = this.price(); const near = actor().pos.distanceTo(this.g.position) < 1.5;
-    if (near && state.money > 0 && this.paid < price) {
+    const afford = state.money + this.paid >= price; // para tam yetmiyorsa hiç ödeme başlamaz
+    if (near && afford && state.money > 0 && this.paid < price) {
       const rate = Math.max(price / 0.7, 60); const amt = Math.min(state.money, price - this.paid, rate * dt);
       state.money -= amt; this.paid += amt;
       this.dropT -= dt; if (this.dropT <= 0) { this.dropT = 0.045; const c = makeItem('cash'); fly(c, actor().g.localToWorld(new THREE.Vector3(0, 1.2, 0)), () => this.g.position.clone().setY(0.1), 0.25, (m) => scene.remove(m), 0.8); sfx.coin(); }
       if (this.paid >= price - 0.001) { this.paid = 0; this.onBuy(); sfx.buy(); burst(this.g.position.clone().setY(0.5), 0xffd84d, 14, 7); toast(this.title + ' ✓'); this.refresh(); save(); }
     }
     const f = Math.min(1, this.paid / price); this.fill.scale.y = Math.max(0.001, f); this.fill.position.z = 1.15 * (1 - f);
-    const afford = state.money >= price; this.panel.scale.setScalar(afford ? 1 + Math.sin(clock.elapsedTime * 6 + this.g.position.x) * 0.04 : 1);
+    this.panel.scale.setScalar(afford ? 1 + Math.sin(clock.elapsedTime * 6 + this.g.position.x) * 0.04 : 1);
+    const tint = afford ? 0xffffff : 0x9a9a9a; if (this.panel.material.color.getHex() !== tint) this.panel.material.color.setHex(tint);
   }
 }
 const lvlPrice = (base, k, lvl) => Math.round(base * Math.pow(k, lvl));
@@ -1133,6 +1138,7 @@ new Pad({ x: -2.5, z: 11.8, icon: '🐔', title: 'Tavuk +1', price: () => state.
 function buildTractor() { if (tractor) return; tractor = new Tractor(); tractor.pos.copy(TRACTOR_HOME); applyUpgrades(); appear(tractor.g); }
 const dismountBtn = document.getElementById('dismount');
 function mount() {
+  if (driver) releaseDriver();
   mounted = true; player.vel.set(0, 0, 0); player.moveDir({ x: 0, z: 0 }, 0.016);
   tractor.seat.add(player.g); player.g.position.set(0, 0, 0); player.g.rotation.set(0, 0, 0);
   player.m.legL.rotation.x = player.m.legR.rotation.x = -1.4;
@@ -1143,9 +1149,48 @@ function dismount() {
   mounted = false; tractor.seat.remove(player.g); scene.add(player.g);
   player.g.position.copy(tractor.g.localToWorld(new THREE.Vector3(1.6, 0, 0))); player.g.position.y = 0; player.g.rotation.set(0, tractor.heading, 0); player.heading = tractor.heading; player.lastHeading = tractor.heading;
   player.m.legL.rotation.x = player.m.legR.rotation.x = 0; tractor.vel.set(0, 0, 0);
-  dismountBtn.style.display = 'none';
+  dismountBtn.style.display = 'none'; driverT = 4; // birkaç saniye sonra bir köylü traktörü devralır
 }
 dismountBtn.addEventListener('click', () => { if (mounted) dismount(); });
+// ---------- köylü şoför: oyuncu traktörde değilken bir işçi traktörü sürer ----------
+function boardTractor(f) {
+  driver = f; f.ai.st = 'drive'; f.vel.set(0, 0, 0); f.moveDir({ x: 0, z: 0 }, 0.016);
+  tractor.seat.add(f.g); f.g.position.set(0, 0, 0); f.g.rotation.set(0, 0, 0); f.m.legL.rotation.x = f.m.legR.rotation.x = -1.4;
+  while (f.items.length && !tractor.full()) { const m = f.takeItem(f.items[f.items.length - 1].userData.type); tractor.addItem(m); }
+  f.maxLabel.visible = false; drv.st = 'harvest'; drv.dest = null; sfx.engine();
+  if (!drv.toasted) { drv.toasted = true; toast('Köylü traktöre bindi!'); }
+}
+function releaseDriver() {
+  const f = driver; driver = null; tractor.seat.remove(f.g); scene.add(f.g);
+  f.g.position.copy(tractor.g.localToWorld(new THREE.Vector3(-1.6, 0, 0))); f.g.position.y = 0; f.g.rotation.set(0, tractor.heading, 0); f.heading = tractor.heading; f.lastHeading = tractor.heading;
+  f.m.legL.rotation.x = f.m.legR.rotation.x = 0; f.ai = { st: 'field', t: 0, dest: null, crop: 'corn' }; tractor.vel.set(0, 0, 0);
+}
+function updateDriver(dt) {
+  if (!tractor) return;
+  if (!driver) {
+    if (mounted) return; driverT -= dt; if (driverT > 0) return; driverT = 2;
+    if (farmers.some(f => f.ai.st === 'toTractor')) return;
+    const cand = farmers.find(f => f.count() === 0 && f.ai.st === 'field') || farmers[0];
+    if (cand && cand.ai.st !== 'drive') { cand.ai.st = 'toTractor'; cand.ai.dest = null; }
+    return;
+  }
+  drv.harvestT -= dt; drv.dropT -= dt;
+  if (drv.st === 'harvest') {
+    if (tractor.full()) { drv.st = 'drop'; drv.dest = null; return; }
+    let best = null, bd = 1e9; for (const f of fields) if (f.crop === 'corn') for (const t of f.tiles) if (t.grow >= 1) { const q = t.world.distanceToSquared(tractor.pos); if (q < bd) { bd = q; best = t; } }
+    if (!best) { if (tractor.count() > 0) { drv.st = 'drop'; drv.dest = null; } else tractor.goTo(TRACTOR_HOME, dt, 1.5); return; }
+    tractor.goTo(best.world, dt, 0.9);
+    if (drv.harvestT <= 0) { const r = UP.tractorR(), n = UP.tractorN(); let got = 0; for (const f of fields) if (f.crop === 'corn') { while (got < n && !tractor.full()) { const t = f.ripeNear(tractor.pos, r); if (!t) break; f.harvest(t, tractor); got++; } } if (got) drv.harvestT = 0.08; }
+  } else {
+    if (tractor.count() === 0) { drv.st = 'harvest'; drv.dest = null; return; }
+    const type = tractor.items[tractor.items.length - 1].userData.type;
+    if (!drv.dest || drv.dest.type !== type || (!drv.dest.store.canAccept() && drv.dest.store !== stallStores[type])) { const d = type === 'corn' ? cornDest() : { store: stallStores[type], zone: stallZone }; drv.dest = { type, store: d.store, zone: d.zone }; }
+    if (tractor.goTo(drv.dest.zone, dt, 2.0)) {
+      if (!drv.dest.store.canAccept()) return;
+      if (drv.dropT <= 0) { const m = tractor.takeItem(type); drv.dest.store.receive(m, m.position.clone(), 0.25); drv.dropT = 0.06; sfx.drop(); }
+    }
+  }
+}
 
 // ---------- işçiler ----------
 const farmers = [], wheatWorkers = []; let carrier = null;
@@ -1165,6 +1210,8 @@ function wheatDest() { return (mill && mill.input.canAccept()) ? { store: mill.i
 const IDLE_SPOT = { corn: new THREE.Vector3(-7, 0, 4.5), wheat: new THREE.Vector3(19.5, 0, 4.2) };
 function updateFarmer(farmer, dt) {
   const a = farmer.ai, crop = a.crop; a.t -= dt; const dest = crop === 'wheat' ? wheatDest : cornDest;
+  if (a.st === 'drive') return;
+  if (a.st === 'toTractor') { if (!tractor || mounted || driver) { a.st = 'field'; return; } if (farmer.goTo(tractor.pos, dt, 1.8)) boardTractor(farmer); return; }
   if (a.st === 'field') {
     if (farmer.full()) { a.st = 'drop'; a.dest = dest(); return; }
     let best = null, bd = 1e9; for (const f of fields) if (f.crop === crop) for (const t of f.tiles) if (t.grow >= 1) { const d = t.world.distanceToSquared(farmer.pos); if (d < bd) { bd = d; best = { f, t }; } }
@@ -1248,9 +1295,23 @@ function moveJoy(x, y) {
 }
 function endJoy() { input.active = false; input.id = null; input.x = 0; input.z = 0; joy.style.display = 'none'; }
 const cv = renderer.domElement;
-cv.addEventListener('touchstart', e => { e.preventDefault(); if (!input.active) { const t = e.changedTouches[0]; startJoy(t.clientX, t.clientY, t.identifier); } }, { passive: false });
-cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === input.id) moveJoy(t.clientX, t.clientY); }, { passive: false });
-cv.addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === input.id) endJoy(); });
+// Tek parmak: joystick. İki parmak: yakınlaştır/uzaklaştır (pinch). Pinch sırasında joystick kapanır, tüm parmaklar kalkana dek yeniden açılmaz.
+const touches = new Map(); let pinch = null, pinchLock = false;
+const tDist = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+const saveZoom = () => { try { localStorage.setItem('ciftlik-zoom', zoom.toFixed(2)); } catch (e) { } };
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); for (const t of e.changedTouches) touches.set(t.identifier, { x: t.clientX, y: t.clientY });
+  if (touches.size >= 2) { if (input.active) endJoy(); pinchLock = true; pinch = { d0: Math.max(tDist(), 10), z0: zoom }; }
+  else if (!input.active && !pinchLock) { const t = e.changedTouches[0]; startJoy(t.clientX, t.clientY, t.identifier); }
+}, { passive: false });
+cv.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) { if (touches.has(t.identifier)) touches.set(t.identifier, { x: t.clientX, y: t.clientY }); if (t.identifier === input.id) moveJoy(t.clientX, t.clientY); }
+  if (pinch && touches.size >= 2) { const d = tDist(); if (d > 10) setZoom(pinch.z0 * pinch.d0 / d); }
+}, { passive: false });
+const touchEnd = e => { for (const t of e.changedTouches) { touches.delete(t.identifier); if (t.identifier === input.id) endJoy(); } if (pinch && touches.size < 2) { pinch = null; saveZoom(); } if (touches.size === 0) pinchLock = false; };
+cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
+cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * (1 + Math.sign(e.deltaY) * 0.08)); saveZoom(); }, { passive: false });
 cv.addEventListener('touchcancel', endJoy);
 cv.addEventListener('mousedown', e => startJoy(e.clientX, e.clientY, 'mouse'));
 addEventListener('mousemove', e => { if (input.id === 'mouse') moveJoy(e.clientX, e.clientY); });
@@ -1381,7 +1442,7 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 const LIM = { xMin: -15.3, xMax: 23.3, zMin: -26.3, zMax: 13.3 };
@@ -1433,7 +1494,7 @@ function tick(dt) {
   for (const c of cows) c.update(dt);
   for (const c of chickens) c.update(dt);
   updateCustomers(dt);
-  for (const f of farmers) updateFarmer(f, dt); for (const f of wheatWorkers) updateFarmer(f, dt); if (carrier) updateCarrier(dt);
+  for (const f of farmers) updateFarmer(f, dt); for (const f of wheatWorkers) updateFarmer(f, dt); updateDriver(dt); if (carrier) updateCarrier(dt);
   if (factory) factory.update(dt);
   if (bakery) bakery.update(dt);
   if (mill) mill.update(dt);
