@@ -645,6 +645,7 @@ const UP = {
   carrierCap: () => 8 + state.carrierLvl * 4,
   factoryTime: () => 2.5 / (1 + 0.35 * state.factoryLvl),
   factoryMax: () => 12 + state.factoryLvl * 4,
+  factoryInMax: () => 24 + state.factoryLvl * 8, // süt girişi: çıkışın iki katı
   queueLen: () => 5 + state.queueLvl,
   bakeryTime: () => 3.0 / (1 + 0.35 * state.bakeryLvl),
   bakeryEggMax: () => 12 + state.bakeryLvl * 4,
@@ -658,7 +659,7 @@ function applyUpgrades() {
   for (const f of farmers) f.speed = UP.farmerSpeed(); for (const f of wheatWorkers) f.speed = UP.farmerSpeed();
   if (tractor) { tractor.speed = UP.tractorSpeed(); tractor.capacity = UP.tractorCap(); }
   if (carrier) { carrier.speed = UP.carrierSpeed(); carrier.capacity = UP.carrierCap(); }
-  if (factory) { factory.input.max = UP.factoryMax(); factory.output.max = UP.factoryMax(); }
+  if (factory) { factory.input.max = UP.factoryInMax(); factory.output.max = UP.factoryMax(); }
   if (bakery) { bakery.inEgg.max = UP.bakeryEggMax(); bakery.inCheese.max = UP.bakeryCheeseMax(); bakery.output.max = UP.bakeryMax(); }
   if (mill) { mill.input.max = UP.millMax(); mill.output.max = UP.millMax(); }
 }
@@ -1036,7 +1037,7 @@ function buildFactory() {
   bakeStatic(g); appear(g);
   factory = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.4, 1.2, 2.0),
-    input: new Store(inG, { cols: 2, rows: 2, dx: 0.5, dz: 0.5, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryMax(), type: 'milk' }),
+    input: new Store(inG, { cols: 3, rows: 2, dx: 0.42, dz: 0.5, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryInMax(), type: 'milk' }),
     output: new Store(outG, { cols: 2, rows: 2, dx: 0.7, dz: 0.6, dy: 0.28, origin: new THREE.Vector3(0, 0.8, 0), max: UP.factoryMax(), type: 'cheese' }),
     update(dt) {
       for (const sm of this.smoke) { sm.t += dt; if (sm.t > 2) sm.t = 0; sm.s.position.y = 4.2 + sm.t * 1.2; sm.s.position.x = 1.4 + Math.sin(sm.t * 3) * 0.2; sm.s.scale.setScalar(0.6 + sm.t * 0.5); sm.s.material.opacity = 0.6 * (1 - sm.t / 2); }
