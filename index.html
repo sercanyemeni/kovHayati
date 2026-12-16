@@ -61,6 +61,10 @@
   #fStay { background:#e9efe6; color:#2e4a2e; }
   #finish i { position:absolute; top:-14px; width:10px; height:14px; border-radius:2px; animation: fall linear infinite; opacity:.95; }
   @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  #quest { position:absolute; left: calc(env(safe-area-inset-left) + 10px); bottom: calc(env(safe-area-inset-bottom) + 92px); background:rgba(28,36,28,.78); color:#fff; border-radius:14px; padding:8px 12px; width:170px; box-shadow:0 4px 14px rgba(0,0,0,.25); border:2px solid rgba(255,255,255,.18); font-weight:800; }
+  #qTitle { font-size:13px; line-height:1.2; } #qMeta { font-size:12px; color:#cde8c6; margin-top:3px; }
+  #qBar { height:7px; border-radius:999px; background:rgba(0,0,0,.35); margin-top:6px; overflow:hidden; } #qFill { height:100%; width:0%; background:linear-gradient(90deg,#ffd84d,#f0a500); border-radius:999px; transition: width .3s; }
+  #quest.done { opacity:.75; }
   #lvl { position:absolute; left:50%; transform:translateX(-50%); top: calc(env(safe-area-inset-top) + 56px); width:170px; display:flex; align-items:center; gap:8px; }
   #lvlBar { flex:1; height:12px; border-radius:999px; background:rgba(28,36,28,.6); border:2px solid rgba(255,255,255,.25); overflow:hidden; }
   #lvlFill { height:100%; width:0%; background:linear-gradient(90deg,#8dff7a,#34c759); border-radius:999px; transition: width .3s; }
@@ -74,6 +78,7 @@
   <div id="money" class="pill"><span class="cash"></span><span id="moneyVal">0</span></div>
   <div id="lvl"><div id="lvlBar"><div id="lvlFill"></div></div><span id="lvlTxt">Sv 1</span></div>
   <div id="bag" class="pill">🎒 <span id="bagVal">0/10</span></div>
+  <div id="quest"><div id="qTitle">📋 Görev</div><div id="qBar"><div id="qFill"></div></div><div id="qMeta">0/10 · 💰 60</div></div>
   <div id="btns">
     <button class="btn" id="musicBtn" title="Müzik">🎵</button>
     <button class="btn" id="muteBtn" title="Ses">🔊</button>
@@ -306,13 +311,13 @@ const sandTex = speckleTex('#c9a86a', () => `hsl(${38 + Math.random() * 8}, ${40
 const dirtTex = speckleTex('#d4a469', () => `hsl(${30 + Math.random() * 10}, ${40 + Math.random() * 15}%, ${52 + Math.random() * 16}%)`, 700);
 flat(160, 160, new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), 0, 0, 0);
 function dirt(w, d, x, z) { const t = dirtTex.clone(); t.repeat.set(w / 3, d / 3); t.needsUpdate = true; return flat(w, d, new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), x, z, 0.012); }
-dirt(11, 13, 8, 8.5); dirt(3.2, 40, 0, -5); dirt(12, 3.2, -4, 4.6); dirt(9, 3.2, 18, 4.6);
+dirt(11, 13, 8, 8.5); dirt(3.2, 54, 0, -12); dirt(12, 3.2, -4, 4.6); dirt(9, 3.2, 18, 4.6); dirt(14, 3.6, 24, 9);
 function tree(x, z, s = 1) {
   const g = new THREE.Group(); g.add(cyl(0.2 * s, 0.28 * s, 1.3 * s, C.woodDark, 0, 0.65 * s, 0));
   g.add(sphere(1.2 * s, 0x3f9b3a, 0, 2.1 * s, 0), sphere(0.85 * s, 0x55b04d, 0.55 * s, 2.7 * s, 0.2 * s), sphere(0.75 * s, 0x4aa844, -0.55 * s, 2.6 * s, -0.3 * s), sphere(0.6 * s, 0x62bd57, 0.1 * s, 3.2 * s, -0.1 * s));
   bakeStatic(g); g.position.set(x, 0, z); scene.add(g);
 }
-[[-18, 12, 1.2], [-16, -29, 1], [27, -16, 1.3], [27.5, 1, 1], [-20, -6, 0.9], [27, 15, 1.1], [-13, 18, 1], [8, -29, 1.2], [-4, -31, 0.9], [30, -8, 1.1], [-24, 6, 1.2], [14, 22, 1], [-10, 17, 0.9], [-19, -23, 1.1], [27, -24, 1.0], [-20, -14, 1.0], [20, -30, 1.1], [26, 8, 0.9], [22, 17, 1.0]].forEach(t => tree(...t));
+[[-18, 12, 1.2], [-18, -43, 1], [27, -16, 1.3], [27.5, 1, 1], [-20, -6, 0.9], [27, 15, 1.1], [-13, 18, 1], [8, -43.5, 1.2], [-4, -44, 0.9], [30, -8, 1.1], [-24, 6, 1.2], [14, 22, 1], [-10, 17, 0.9], [-19, -23, 1.1], [27, -24, 1.0], [-20, -14, 1.0], [20, -43, 1.1], [27, 3.5, 0.9], [22, 17, 1.0], [-19, -34, 1.0], [27, -33, 1.1], [30, 14, 1.0], [34, 4, 1.0]].forEach(t => tree(...t));
 function hay(x, z, ry = 0) {
   const g = new THREE.Group(); g.add(box(1.6, 1.0, 1.1, C.hay, 0, 0.5, 0));
   g.add(box(1.64, 0.12, 1.14, 0xcf9a2e, 0, 0.3, 0), box(1.64, 0.12, 1.14, 0xcf9a2e, 0, 0.7, 0));
@@ -330,25 +335,25 @@ function fenceLine(x1, z1, x2, z2) {
   for (const [geos, c] of [[posts, C.wood], [rails, C.woodDark]]) { const m = new THREE.Mesh(mergeGeometries(geos), mat(c)); m.castShadow = m.receiveShadow = true; g.add(m); }
   scene.add(g); return g;
 }
-fenceLine(-16, 14, 24, 14); fenceLine(-16, -27, -16, 14); fenceLine(24, -27, 24, 14); fenceLine(-16, -27, 24, -27);
+fenceLine(-16, 14, 24, 14); fenceLine(-16, -40, -16, 14); fenceLine(24, -40, 24, 6.5); fenceLine(24, 11.5, 24, 14); fenceLine(-16, -40, 24, -40);
 // Çiçek ve çimen tutamları: instancing ile tek çizim.
-const AVOID = [[-11.5, -3, -15, 4.2], [2.4, 12.6, -20.5, -4.3], [-15, -6.8, 6.8, 14], [1.8, 13.2, 2, 13.5], [-2, 2, -27, 14], [-10.6, 2.6, 2.6, 6.8], [-8.2, 0.4, -26, -19.6], [-7.2, 6, 6, 13.4], [12, 15.2, -6, 0.4], [10.4, 13.6, -17.8, -14.2], [9.4, 12.6, 6.8, 10.2], [1.4, 4.6, -24.8, -21.2], [-15.5, -11.5, -26, -21.5], [8.5, 12.5, -14.6, -11.8], [16, 23.2, -6.4, 3.2], [15.4, 23.5, -14.2, -8], [13, 16, 1, 4], [13, 16, -12.6, -9.4], [13.2, 22.8, 2.8, 6.4]];
+const AVOID = [[-11.5, -3, -15, 4.2], [2.4, 12.6, -20.5, -4.3], [-15, -6.8, 6.8, 14], [1.8, 13.2, 2, 13.5], [-2, 2, -27, 14], [-10.6, 2.6, 2.6, 6.8], [-8.2, 0.4, -26, -19.6], [-7.2, 6, 6, 13.4], [12, 15.2, -6, 0.4], [10.4, 13.6, -17.8, -14.2], [9.4, 12.6, 6.8, 10.2], [1.4, 4.6, -24.8, -21.2], [-15.5, -11.5, -26, -21.5], [8.5, 12.5, -14.6, -11.8], [16, 23.2, -6.4, 3.2], [15.4, 23.5, -14.2, -8], [13, 16, 1, 4], [13, 16, -12.6, -9.4], [13.2, 22.8, 2.8, 6.4], [-12, -4, -37.2, -29], [3.5, 16, -38, -27.5], [14.5, 24, 6.5, 13], [-1.8, 1.8, -40, -27]];
 const spotOk = (x, z) => !AVOID.some(r => x > r[0] && x < r[1] && z > r[2] && z < r[3]);
 function scatter(geom, material, count, colors, place) {
   const im = new THREE.InstancedMesh(geom, material, count); im.castShadow = !isMobile; im.receiveShadow = true; const M = new THREE.Matrix4(), col = new THREE.Color();
   for (let i = 0; i < count; i++) { const sp = place(); M.compose(new THREE.Vector3(sp.x, sp.y, sp.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(0, Math.PI * 2)), new THREE.Vector3(sp.s, sp.s * rnd(0.8, 1.3), sp.s)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(colors[Math.floor(Math.random() * colors.length)])); }
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; scene.add(im); return im;
 }
-function freeSpot(margin = 0) { for (let k = 0; k < 40; k++) { const x = rnd(-22, 30), z = rnd(-33, 20); const inside = x > -15.5 && x < 23.5 && z > -26.5 && z < 13.5; if ((inside && spotOk(x, z)) || (!inside && Math.random() < 0.5)) return { x, z }; } return { x: 30, z: 30 }; }
+function freeSpot(margin = 0) { for (let k = 0; k < 40; k++) { const x = rnd(-22, 30), z = rnd(-46, 20); const inside = x > -15.5 && x < 23.5 && z > -39.5 && z < 13.5; if ((inside && spotOk(x, z)) || (!inside && Math.random() < 0.5)) return { x, z }; } return { x: 30, z: 30 }; }
 scatter(new THREE.ConeGeometry(0.12, 0.34, 5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), isMobile ? 220 : 420, [0x66c452, 0x5bb848, 0x78cc5e, 0x52ad42], () => { const p = freeSpot(); return { x: p.x, y: 0.15, z: p.z, s: rnd(0.7, 1.3) }; });
 const flowerSpots = Array.from({ length: isMobile ? 70 : 130 }, () => freeSpot());
 let fi = 0; scatter(new THREE.CylinderGeometry(0.02, 0.025, 0.3, 5), mat(0x3f9b3a), flowerSpots.length, [0x3f9b3a], () => { const p = flowerSpots[fi++]; return { x: p.x, y: 0.15, z: p.z, s: 1 }; });
 fi = 0; scatter(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), flowerSpots.length, [0xff6b81, 0xffd166, 0xffffff, 0xb28dff, 0xff9f43], () => { const p = flowerSpots[fi++]; return { x: p.x, y: 0.32, z: p.z, s: 1 }; });
 // Kayalar ve çalılar
 function rock(x, z, s) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 * s, 0), mat(0x9aa39a)); m.position.set(x, 0.25 * s, z); m.scale.y = 0.65; m.rotation.y = rnd(0, 3); m.castShadow = m.receiveShadow = true; scene.add(m); }
-[[-17.5, 2, 1.2], [-18.2, 2.9, 0.7], [25.6, -3, 1.0], [26.4, -2.2, 0.6], [-17, -30, 1.3], [12, 16.5, 0.9], [-6, 16.2, 1.1], [26, 8, 0.8], [16, -29.5, 1.0]].forEach(r => rock(...r));
+[[-17.5, 2, 1.2], [-18.2, 2.9, 0.7], [25.6, -3, 1.0], [26.4, -2.2, 0.6], [-19, -42, 1.3], [12, 16.5, 0.9], [-6, 16.2, 1.1], [27, 5, 0.8], [16, -42.5, 1.0], [-17.5, -36, 0.9]].forEach(r => rock(...r));
 function bush(x, z, s = 1) { const g = new THREE.Group(); g.add(sphere(0.7 * s, 0x4caf50, 0, 0.5 * s, 0), sphere(0.5 * s, 0x58b542, 0.55 * s, 0.4 * s, 0.2 * s), sphere(0.45 * s, 0x43a047, -0.5 * s, 0.38 * s, -0.15 * s)); g.position.set(x, 0, z); bakeStatic(g); scene.add(g); }
-[[-17, 9, 1], [25.2, 11, 1.1], [-17.5, -11, 0.9], [25.3, -21, 1], [-13.5, 15.6, 0.9], [3, 15.8, 1], [25.4, -9.5, 0.8], [-17.3, -17.5, 1], [18, 15.7, 0.9], [8, -28.6, 1]].forEach(b => bush(...b));
+[[-17, 9, 1], [26, 13.5, 1.1], [-17.5, -11, 0.9], [25.3, -21, 1], [-13.5, 15.6, 0.9], [3, 15.8, 1], [25.4, -9.5, 0.8], [-17.3, -17.5, 1], [18, 15.7, 0.9], [12, -42, 1], [-17.4, -29, 0.9], [25.5, -36, 1]].forEach(b => bush(...b));
 // Yel değirmeni
 const windmills = [];
 function windmill(x, z) {
@@ -618,7 +623,7 @@ class Tractor extends Carrier {
 
 // ---------- oyun durumu ----------
 const state = {
-  money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0,
+  money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0, fieldC: false, barn2: false, cows2: 0, market: false, deliveries: 0, order: null, soldBy: {}, questIdx: 0,
   capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, playTime: 0, finished: false,
 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(state, s); } catch (e) { }
@@ -750,7 +755,57 @@ class Field {
 const fields = [new Field(-7, 0, 5, 6)];
 fenceLine(-10.4, -3.6, -10.4, 3.6); fenceLine(-10.4, -3.6, -3.6, -3.6);
 let fieldB = null;
+let fieldC = null; const FIELDC = { x: -8, z: -33 };
+let fieldCLock = flat(7.6, 7.6, new THREE.MeshBasicMaterial({ map: lockedTex('c'), transparent: true, depthWrite: false }), FIELDC.x, FIELDC.z, 0.03);
+function buildFieldC() { if (fieldC) return; if (fieldCLock) { scene.remove(fieldCLock); fieldCLock = null; } fieldC = new Field(FIELDC.x, FIELDC.z, 6, 6); fields.push(fieldC); appear(fieldC.g); fenceLine(-11.8, -36.8, -11.8, -29.2); fenceLine(-11.8, -36.8, -4.2, -36.8); fenceLine(-4.2, -36.8, -4.2, -29.2); }
 function buildFieldB() { if (fieldB) return; fieldB = new Field(-7, -10, 6, 6); fields.push(fieldB); appear(fieldB.g); fenceLine(-10.8, -13.8, -10.8, -6.2); fenceLine(-10.8, -13.8, -3.2, -13.8); fenceLine(-3.2, -13.8, -3.2, -6.2); }
+// ---------- market anlaşması: tır yükleme rampası (kuzeydoğu kapısı) ----------
+let truck = null; const DOCK = { x: 19.5, z: 9, far: 46 };
+let marketLock = flat(8, 4, new THREE.MeshBasicMaterial({ map: lockedTex('market'), transparent: true, depthWrite: false }), DOCK.x, DOCK.z + 0.4, 0.03);
+const ORDER_BASE = { milk: 12, egg: 16, cheese: 8, flour: 8, cake: 5 };
+function newOrder() {
+  const prods = ['milk']; if (state.coop) prods.push('egg'); if (state.factory) prods.push('cheese'); if (state.mill) prods.push('flour'); if (state.bakery) prods.push('cake');
+  const type = prods[state.deliveries % prods.length], base = ORDER_BASE[type];
+  const qty = Math.min(base * 3, base + Math.floor(state.deliveries / 2) * Math.ceil(base / 3));
+  return { type, qty, loaded: 0, unit: Math.round(PRICES[type] * 1.6) };
+}
+function orderTex(text) { return cached('ord' + text, () => canvasTex(256, 96, (x, w, h) => { x.fillStyle = 'rgba(20,30,20,0.78)'; rr(x, 4, 4, w - 8, h - 8, 28); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 54px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + 2); })); }
+function buildMarket() {
+  if (truck) return; if (marketLock) { scene.remove(marketLock); marketLock = null; }
+  flat(8.5, 3.6, new THREE.MeshStandardMaterial({ color: 0xa9a9a9, roughness: 1 }), DOCK.x, DOCK.z, 0.018);
+  const sign = new THREE.Group(); sign.position.set(DOCK.x - 5.2, 0, DOCK.z + 1.2); scene.add(sign);
+  sign.add(cyl(0.08, 0.08, 2.6, 0x5d4037, 0, 1.3, 0), box(2.2, 0.9, 0.12, 0x1e62c9, 0, 2.7, 0), box(1.6, 0.14, 0.14, 0xffffff, 0, 2.85, 0.08), box(1.0, 0.14, 0.14, 0xffffff, 0, 2.55, 0.08)); bakeStatic(sign); appear(sign);
+  const zone = new THREE.Vector3(DOCK.x, 0, DOCK.z + 2.6);
+  flat(2.8, 1.8, new THREE.MeshBasicMaterial({ map: sellZoneTex('YÜKLE'), transparent: true, depthWrite: false }), zone.x, zone.z, 0.03);
+  const g = new THREE.Group(); scene.add(g);
+  g.add(box(2.1, 1.9, 2.3, 0x1e62c9, 3.0, 1.6, 0), box(0.4, 0.8, 2.0, 0x9ad0f5, 3.95, 1.9, 0), box(2.0, 0.5, 2.3, 0x163f85, 3.0, 0.5, 0));
+  g.add(box(5.6, 2.5, 2.4, 0xf4f4f4, -0.9, 1.95, 0), box(5.7, 0.4, 2.45, 0xe8402a, -0.9, 1.1, 0), box(5.4, 0.2, 2.2, 0x555555, -0.9, 0.6, 0));
+  for (const [x, z] of [[2.9, 1.2], [2.9, -1.2], [-0.6, 1.25], [-0.6, -1.25], [-2.1, 1.25], [-2.1, -1.25]]) { const w = cyl(0.55, 0.55, 0.4, 0x222222, x, 0.55, z, 14); w.rotation.x = Math.PI / 2; g.add(w); const hub = cyl(0.25, 0.25, 0.44, 0xbdbdbd, x, 0.55, z, 10); hub.rotation.x = Math.PI / 2; g.add(hub); }
+  bakeStatic(g); blocks.push({ cx: DOCK.x, cz: DOCK.z, w: 8.5, d: 3.6 });
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: orderTex(''), transparent: true, depthTest: false })); label.scale.set(3.2, 1.2, 1); label.position.set(-0.9, 4.1, 0); g.add(label);
+  if (!state.order) state.order = newOrder();
+  truck = {
+    g, zone, label, labelTxt: '', st: 'arriving', t: 0, incoming: 0, bar: makeBar(g, 3.4, 0, 3.2, 0x4fc3f7),
+    wants(type) { return this.st === 'loading' && !!state.order && state.order.type === type && state.order.loaded + this.incoming < state.order.qty; },
+    acceptor(type) { const tr = this; return { canAccept: () => tr.wants(type), receive: (m) => tr.load(m) }; },
+    load(m) {
+      const o = state.order; o.loaded++; sfx.coin();
+      fly(m, m.getWorldPosition(new THREE.Vector3()), () => g.localToWorld(tmpV.set(-0.9, 2.2, 0)), 0.35, (x) => { scene.remove(x); if (x.parent) x.parent.remove(x); });
+    },
+    update(dt) {
+      const o = state.order;
+      if (this.st === 'arriving') { this.t += dt; const k = Math.min(1, this.t / 3.2), e = 1 - Math.pow(1 - k, 3); g.position.set(DOCK.far - (DOCK.far - DOCK.x) * e, 0, DOCK.z); g.rotation.y = -Math.PI / 2; this.bar.set(0, false); if (k >= 1) { this.st = 'loading'; toast('Market tırı geldi: ' + o.qty + ' ' + EMOJI[o.type] + ' istiyor!'); sfx.engine(); } }
+      else if (this.st === 'loading') {
+        this.bar.set(o.loaded / o.qty, true); const txt = EMOJI[o.type] + ' ' + o.loaded + '/' + o.qty; if (txt !== this.labelTxt) { this.labelTxt = txt; label.material.map = orderTex(txt); label.material.needsUpdate = true; }
+        if (o.loaded >= o.qty) { const pay = o.qty * o.unit; state.money += pay; state.earned += pay; state.deliveries++; state.order = null; floatText(zone, '+' + pay, 'gold'); burst(g.localToWorld(new THREE.Vector3(-0.9, 2.5, 0)), 0xffd84d, 24, 8); sfx.buy(); toast('Tır yola çıktı! +' + pay.toLocaleString('tr-TR')); this.st = 'leaving'; this.t = 0; save(); }
+      }
+      else if (this.st === 'leaving') { this.t += dt; const k = Math.min(1, this.t / 3.5); g.position.set(DOCK.x + (DOCK.far - DOCK.x) * k * k, 0, DOCK.z); this.bar.set(0, false); if (k >= 1) { this.st = 'away'; this.t = 0; g.visible = false; } }
+      else { this.t += dt; if (this.t > 18) { state.order = newOrder(); g.visible = true; this.st = 'arriving'; this.t = 0; } }
+      label.visible = this.st === 'loading';
+    }
+  };
+  if (state.order && state.order.loaded >= state.order.qty) state.order.loaded = state.order.qty - 1;
+}
 // ---------- buğday tarlası ve un değirmeni (doğu) ----------
 let wheatField = null;
 const WHEAT_POS = { x: 19.5, z: -1.5 };
@@ -829,7 +884,7 @@ const pen = { cx: 7.5, cz: -8.5, w: 9, d: 7 };
 let trough = null, milkShelf = null, troughZone = null, milkZone = null;
 const cows = [];
 class Cow extends Animal {
-  constructor() { super(pen, { feeder: () => trough, shelf: () => milkShelf, eatTime: UP.cowEat, product: 'milk', speed: 1.1, sound: sfx.moo }); }
+  constructor(area = pen, feeder = () => trough, shelf = () => milkShelf) { super(area, { feeder, shelf, eatTime: UP.cowEat, product: 'milk', speed: 1.1, sound: sfx.moo }); }
   build(g) {
     g.add(box(1.3, 0.8, 0.8, 0xf7f7f7, 0, 0.85, 0));
     [[0.3, 0.45, 0.26], [-0.35, 0.3, -0.26], [0.1, 0.5, -0.26]].forEach(([x, s, z]) => g.add(box(s, 0.3, 0.32, 0x333333, x, 1.0, z)));
@@ -848,28 +903,42 @@ class Cow extends Animal {
   animDone() { this.g.rotation.z = 0; }
 }
 let barnLock = flat(pen.w + 1, pen.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn'), transparent: true, depthWrite: false }), pen.cx, pen.cz, 0.03);
+// Ahır kurulumu iki ağıl için ortak: çit, yemlik (YEM alanı), süt rafı
+function makePen(P) {
+  flat(P.w, P.d, new THREE.MeshStandardMaterial({ map: mudTex, roughness: 1 }), P.cx, P.cz, 0.016);
+  fenceLine(P.cx - P.w / 2, P.cz - P.d / 2, P.cx + P.w / 2, P.cz - P.d / 2);
+  fenceLine(P.cx + P.w / 2, P.cz - P.d / 2, P.cx + P.w / 2, P.cz + P.d / 2);
+  fenceLine(P.cx - P.w / 2, P.cz + P.d / 2, P.cx - P.w / 2, P.cz + P.d / 2 - 2.0);
+  fenceLine(P.cx - P.w / 2, P.cz - P.d / 2, P.cx - P.w / 2, P.cz - P.d / 2 + 2.0);
+  fenceLine(P.cx - P.w / 2 + 2.6, P.cz + P.d / 2, P.cx + P.w / 2, P.cz + P.d / 2);
+  const troughG = new THREE.Group(); troughG.position.set(P.cx - P.w / 2, 0, P.cz); scene.add(troughG);
+  troughG.add(box(1.0, 0.5, 2.6, C.wood, 0, 0.3, 0)); troughG.add(box(0.8, 0.1, 2.4, 0x5a3a1a, 0, 0.56, 0));
+  const trough = new Store(troughG, { cols: 1, rows: 4, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.62, 0), max: 16, type: 'corn', rotY: Math.PI / 2 }); bakeStatic(troughG); appear(troughG);
+  const troughZone = new THREE.Vector3(P.cx - P.w / 2 - 1.2, 0, P.cz);
+  flat(2.2, 2.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), troughZone.x, troughZone.z, 0.03);
+  const shelfG = new THREE.Group(); shelfG.position.set(P.cx - P.w / 2 + 1.1, 0, P.cz + P.d / 2 + 1.0); scene.add(shelfG);
+  shelfG.add(box(2.4, 0.1, 1.0, C.wood, 0, 0.75, 0)); [[-1.1, -0.4], [1.1, -0.4], [-1.1, 0.4], [1.1, 0.4]].forEach(([x, z]) => shelfG.add(box(0.12, 0.75, 0.12, C.woodDark, x, 0.37, z)));
+  const milkShelf = new Store(shelfG, { cols: 5, rows: 2, dx: 0.45, dz: 0.45, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: 20, type: 'milk' }); bakeStatic(shelfG); appear(shelfG, 0.1);
+  const milkZone = new THREE.Vector3(shelfG.position.x, 0, shelfG.position.z + 1.2);
+  blocks.push(P); return { trough, troughZone, milkShelf, milkZone };
+}
 function buildBarn() {
   if (trough) return;
   if (barnLock) { scene.remove(barnLock); barnLock = null; }
-  flat(pen.w, pen.d, new THREE.MeshStandardMaterial({ map: mudTex, roughness: 1 }), pen.cx, pen.cz, 0.016);
-  fenceLine(pen.cx - pen.w / 2, pen.cz - pen.d / 2, pen.cx + pen.w / 2, pen.cz - pen.d / 2);
-  fenceLine(pen.cx + pen.w / 2, pen.cz - pen.d / 2, pen.cx + pen.w / 2, pen.cz + pen.d / 2);
-  fenceLine(pen.cx - pen.w / 2, pen.cz + pen.d / 2, pen.cx - pen.w / 2, pen.cz + pen.d / 2 - 2.0);
-  fenceLine(pen.cx - pen.w / 2, pen.cz - pen.d / 2, pen.cx - pen.w / 2, pen.cz - pen.d / 2 + 2.0);
-  fenceLine(pen.cx - pen.w / 2 + 2.6, pen.cz + pen.d / 2, pen.cx + pen.w / 2, pen.cz + pen.d / 2);
-  const troughG = new THREE.Group(); troughG.position.set(pen.cx - pen.w / 2, 0, pen.cz); scene.add(troughG);
-  troughG.add(box(1.0, 0.5, 2.6, C.wood, 0, 0.3, 0)); troughG.add(box(0.8, 0.1, 2.4, 0x5a3a1a, 0, 0.56, 0));
-  trough = new Store(troughG, { cols: 1, rows: 4, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.62, 0), max: 16, type: 'corn', rotY: Math.PI / 2 }); bakeStatic(troughG); appear(troughG);
-  troughZone = new THREE.Vector3(pen.cx - pen.w / 2 - 1.2, 0, pen.cz);
-  flat(2.2, 2.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), troughZone.x, troughZone.z, 0.03);
-  const shelfG = new THREE.Group(); shelfG.position.set(pen.cx - pen.w / 2 + 1.1, 0, pen.cz + pen.d / 2 + 1.0); scene.add(shelfG);
-  shelfG.add(box(2.4, 0.1, 1.0, C.wood, 0, 0.75, 0)); [[-1.1, -0.4], [1.1, -0.4], [-1.1, 0.4], [1.1, 0.4]].forEach(([x, z]) => shelfG.add(box(0.12, 0.75, 0.12, C.woodDark, x, 0.37, z)));
-  milkShelf = new Store(shelfG, { cols: 5, rows: 2, dx: 0.45, dz: 0.45, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: 20, type: 'milk' }); appear(shelfG, 0.1);
-  milkZone = new THREE.Vector3(shelfG.position.x, 0, shelfG.position.z + 1.2);
-  blocks.push(pen);
+  const r = makePen(pen); trough = r.trough; troughZone = r.troughZone; milkShelf = r.milkShelf; milkZone = r.milkZone;
   while (cows.length < Math.max(2, state.cows)) cows.push(new Cow()); state.cows = cows.length;
 }
-function syncCows() { while (cows.length < state.cows) cows.push(new Cow()); }
+// İkinci ahır (güney)
+const pen2 = { cx: 8.5, cz: -33.5, w: 9, d: 7 };
+let trough2 = null, milkShelf2 = null, troughZone2 = null, milkZone2 = null; const cows2 = [];
+let barn2Lock = flat(pen2.w + 1, pen2.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn2'), transparent: true, depthWrite: false }), pen2.cx, pen2.cz, 0.03);
+function buildBarn2() {
+  if (trough2) return;
+  if (barn2Lock) { scene.remove(barn2Lock); barn2Lock = null; }
+  const r = makePen(pen2); trough2 = r.trough; troughZone2 = r.troughZone; milkShelf2 = r.milkShelf; milkZone2 = r.milkZone;
+  while (cows2.length < Math.max(2, state.cows2)) cows2.push(new Cow(pen2, () => trough2, () => milkShelf2)); state.cows2 = cows2.length;
+}
+function syncCows() { while (cows.length < state.cows) cows.push(new Cow()); if (trough2) while (cows2.length < state.cows2) cows2.push(new Cow(pen2, () => trough2, () => milkShelf2)); }
 
 // ---------- tavuk kümesi (kilitli başlar) ----------
 const coop = { cx: -11, cz: 10.5, w: 7, d: 5.5 };
@@ -1050,7 +1119,7 @@ class Customer {
           const it = st.take(); this.buyT = 0.11; this.got++; this.h.incoming++;
           fly(it, it.position.clone(), () => this.h.stackTopWorld(), 0.25, (m) => this.h.addItem(m), 1.0);
           payCash(PRICES[this.want]);
-          sfx.pay(); state.sold++;
+          sfx.pay(); state.sold++; state.soldBy[this.want] = (state.soldBy[this.want] || 0) + 1;
           if (this.got >= this.qty) this.leave(true);
         } else if (st.count === 0) { this.patience -= dt; if (this.patience <= 0) this.leave(false); }
       }
@@ -1100,7 +1169,7 @@ class Pad {
 }
 const lvlPrice = (base, k, lvl) => Math.round(base * Math.pow(k, lvl));
 // --- işçiler ve karakter ---
-new Pad({ x: -2.5, z: 7.5, icon: '👷', title: 'İşçi Tut', price: () => state.workers >= 3 ? 'MAX' : [60, 140, 300][state.workers], onBuy: () => { state.workers++; syncWorkers(); } });
+new Pad({ x: -2.5, z: 7.5, icon: '👷', title: 'İşçi Tut', price: () => state.workers >= 6 ? 'MAX' : [60, 140, 300, 600, 1000, 1600][state.workers], onBuy: () => { state.workers++; syncWorkers(); } });
 new Pad({ x: -5.5, z: 8.3, icon: '🏃', title: 'İşçi Hızı', lvl: () => state.workerSpdLvl, price: () => state.workerSpdLvl >= 4 ? 'MAX' : lvlPrice(120, 1.7, state.workerSpdLvl), onBuy: () => { state.workerSpdLvl++; applyUpgrades(); }, visible: () => state.workers > 0 });
 new Pad({ x: 1, z: 9, icon: '🎒', title: 'Sırt +5', lvl: () => state.capLvl, price: () => state.capLvl >= 8 ? 'MAX' : lvlPrice(40, 1.8, state.capLvl), onBuy: () => { state.capLvl++; applyUpgrades(); } });
 new Pad({ x: 4.2, z: 10.5, icon: '⚡', title: 'Hız', lvl: () => state.speedLvl, price: () => state.speedLvl >= 5 ? 'MAX' : lvlPrice(80, 2, state.speedLvl), onBuy: () => { state.speedLvl++; applyUpgrades(); }, visible: () => state.earned > 40 });
@@ -1127,9 +1196,14 @@ new Pad({ x: bakeryPos.x, z: bakeryPos.z, icon: '🍰', title: 'Fırın', price:
 new Pad({ x: 3, z: -23, icon: '🔥', title: 'Fırın Hızı', lvl: () => state.bakeryLvl, price: () => state.bakeryLvl >= 4 ? 'MAX' : lvlPrice(450, 1.7, state.bakeryLvl), onBuy: () => { state.bakeryLvl++; applyUpgrades(); }, visible: () => state.bakery });
 // --- buğday ve değirmen ---
 new Pad({ x: WHEAT_POS.x, z: WHEAT_POS.z, icon: '🌾', title: 'Buğday Tarlası', price: () => state.wheatField ? 'MAX' : 350, onBuy: () => { state.wheatField = true; buildWheatField(); }, visible: () => state.earned > 200 });
-new Pad({ x: 14.5, z: 2.5, icon: '👨‍🌾', title: 'Buğday İşçisi', price: () => state.wheatWorkers >= 2 ? 'MAX' : [150, 320][state.wheatWorkers], onBuy: () => { state.wheatWorkers++; syncWorkers(); }, visible: () => state.wheatField });
+new Pad({ x: 14.5, z: 2.5, icon: '👨‍🌾', title: 'Buğday İşçisi', price: () => state.wheatWorkers >= 4 ? 'MAX' : [150, 320, 600, 1000][state.wheatWorkers], onBuy: () => { state.wheatWorkers++; syncWorkers(); }, visible: () => state.wheatField });
 new Pad({ x: millPos.x, z: millPos.z, icon: '🥣', title: 'Un Değirmeni', price: () => state.mill ? 'MAX' : 600, onBuy: () => { state.mill = true; buildMill(); }, visible: () => state.wheatField });
 new Pad({ x: 14.5, z: -11, icon: '💨', title: 'Değirmen Hızı', lvl: () => state.millLvl, price: () => state.millLvl >= 4 ? 'MAX' : lvlPrice(300, 1.7, state.millLvl), onBuy: () => { state.millLvl++; applyUpgrades(); }, visible: () => state.mill });
+// --- güney: üçüncü tarla, ikinci ahır; kuzeydoğu: market tırı ---
+new Pad({ x: FIELDC.x, z: FIELDC.z, icon: '🌽', title: 'Güney Tarlası', price: () => state.fieldC ? 'MAX' : 900, onBuy: () => { state.fieldC = true; buildFieldC(); }, visible: () => state.fieldB && state.earned > 1500 });
+new Pad({ x: pen2.cx, z: pen2.cz, icon: '🐄', title: 'İkinci Ahır', price: () => state.barn2 ? 'MAX' : 1500, onBuy: () => { state.barn2 = true; buildBarn2(); }, visible: () => state.barn && state.earned > 2500 });
+new Pad({ x: 14.5, z: -33.5, icon: '🐄', title: 'Güney İnek +1', price: () => state.cows2 >= 6 ? 'MAX' : lvlPrice(150, 1.5, state.cows2 - 2), onBuy: () => { state.cows2++; syncCows(); }, visible: () => state.barn2 });
+new Pad({ x: DOCK.x, z: DOCK.z + 0.4, icon: '🚛', title: 'Market Anlaşması', price: () => state.market ? 'MAX' : 800, onBuy: () => { state.market = true; buildMarket(); }, visible: () => state.barn && state.earned > 800 });
 // --- tavuk kümesi ---
 new Pad({ x: coop.cx, z: coop.cz, icon: '🐔', title: 'Tavuk Kümesi', price: () => state.coop ? 'MAX' : 400, onBuy: () => { state.coop = true; buildCoop(); }, visible: () => state.barn && state.earned > 250 });
 new Pad({ x: -2.5, z: 11.8, icon: '🐔', title: 'Tavuk +1', price: () => state.chickens >= 10 ? 'MAX' : lvlPrice(60, 1.45, state.chickens - 3), onBuy: () => { state.chickens++; syncChickens(); }, visible: () => state.coop });
@@ -1202,7 +1276,7 @@ function syncWorkers() {
 }
 // Mısırın gideceği yer: en boş yemlik (ahır veya kümes); hiçbiri almıyorsa tezgâh.
 function cornDest() {
-  const fs = [trough && { store: trough, zone: troughZone }, coopFeeder && { store: coopFeeder, zone: coopZone }].filter(f => f && f.store.canAccept());
+  const fs = [trough && { store: trough, zone: troughZone }, trough2 && { store: trough2, zone: troughZone2 }, coopFeeder && { store: coopFeeder, zone: coopZone }].filter(f => f && f.store.canAccept());
   if (!fs.length) return { store: stallStores.corn, zone: stallZone };
   fs.sort((p, q) => (p.store.count + p.store.reserved) / p.store.max - (q.store.count + q.store.reserved) / q.store.max); return fs[0];
 }
@@ -1231,6 +1305,7 @@ function updateFarmer(farmer, dt) {
 function carrierSources() {
   const s = [];
   if (milkShelf) s.push({ job: 'milk', zone: milkZone, store: milkShelf });
+  if (milkShelf2) s.push({ job: 'milk2', zone: milkZone2, store: milkShelf2 });
   if (factory) s.push({ job: 'cheese', zone: factory.outZone, store: factory.output });
   if (eggShelf) s.push({ job: 'egg', zone: eggZone, store: eggShelf });
   if (bakery) s.push({ job: 'cake', zone: bakery.outZone, store: bakery.output });
@@ -1251,7 +1326,8 @@ function updateCarrier(dt) {
     const type = carrier.items.length ? carrier.items[carrier.items.length - 1].userData.type : null;
     if (!type) { a.st = 'pick'; return; }
     let dest = stallStores[type], zone = stallZone;
-    if (type === 'milk' && factory && factory.input.canAccept()) { dest = factory.input; zone = factory.inZone; }
+    if (truck && truck.wants(type)) { dest = truck.acceptor(type); zone = truck.zone; }
+    else if (type === 'milk' && factory && factory.input.canAccept()) { dest = factory.input; zone = factory.inZone; }
     else if (type === 'egg' && bakery && bakery.inEgg.canAccept()) { dest = bakery.inEgg; zone = bakery.inZone; }
     else if (type === 'cheese' && bakery && bakery.inCheese.canAccept()) { dest = bakery.inCheese; zone = bakery.inZone; }
     if (carrier.goTo(zone, dt, 0.7)) {
@@ -1335,6 +1411,42 @@ const confirmEl = document.getElementById('confirm');
 document.getElementById('resetBtn').addEventListener('click', () => { confirmEl.style.display = 'flex'; });
 document.getElementById('cNo').addEventListener('click', () => { confirmEl.style.display = 'none'; });
 document.getElementById('cYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); });
+// ---------- görevler ----------
+const sb = (t) => (state.soldBy && state.soldBy[t]) || 0;
+const QUESTS = [
+  { t: '10 mısır sat', n: 10, p: () => sb('corn'), r: 60 },
+  { t: 'Bir işçi tut', n: 1, p: () => state.workers, r: 80 },
+  { t: 'İnek çiftliğini kur', n: 1, p: () => +state.barn, r: 150 },
+  { t: '15 süt sat', n: 15, p: () => sb('milk'), r: 200 },
+  { t: 'Traktör al', n: 1, p: () => +state.tractor, r: 150 },
+  { t: 'Market anlaşması yap', n: 1, p: () => +state.market, r: 300 },
+  { t: 'İlk tırı doldur', n: 1, p: () => state.deliveries, r: 500 },
+  { t: 'Tavuk kümesini kur', n: 1, p: () => +state.coop, r: 250 },
+  { t: '20 yumurta sat', n: 20, p: () => sb('egg'), r: 300 },
+  { t: 'Peynir fabrikasını kur', n: 1, p: () => +state.factory, r: 400 },
+  { t: '3 tır gönder', n: 3, p: () => state.deliveries, r: 800 },
+  { t: '10 peynir sat', n: 10, p: () => sb('cheese'), r: 500 },
+  { t: 'Buğday tarlasını aç', n: 1, p: () => +state.wheatField, r: 400 },
+  { t: 'Un değirmenini kur', n: 1, p: () => +state.mill, r: 600 },
+  { t: 'Fırını kur', n: 1, p: () => +state.bakery, r: 800 },
+  { t: '5 kek sat', n: 5, p: () => sb('cake'), r: 800 },
+  { t: 'Güney tarlasını aç', n: 1, p: () => +state.fieldC, r: 700 },
+  { t: 'İkinci ahırı kur', n: 1, p: () => +state.barn2, r: 1200 },
+  { t: '6 işçi çalıştır', n: 6, p: () => state.workers, r: 1000 },
+  { t: '10 tır gönder', n: 10, p: () => state.deliveries, r: 2500 },
+  { t: 'Seviye 15\'e ulaş', n: 15, p: () => levelOf(state.earned), r: 3000 },
+];
+const questEl = document.getElementById('quest'), qTitle = document.getElementById('qTitle'), qMeta = document.getElementById('qMeta'), qFill = document.getElementById('qFill');
+let questT = 0, questCool = 0;
+function updateQuests(dt) {
+  questT -= dt; questCool -= dt; if (questT > 0) return; questT = 0.5;
+  const q = QUESTS[state.questIdx];
+  if (!q) { if (!questEl.classList.contains('done')) { questEl.classList.add('done'); qTitle.textContent = '🏅 Tüm görevler tamam!'; qMeta.textContent = 'Harikasın hacım'; qFill.style.width = '100%'; } return; }
+  const cur = Math.min(q.n, q.p());
+  const title = '📋 ' + q.t, meta = cur + '/' + q.n + ' · 💰 ' + q.r;
+  if (qTitle.textContent !== title) qTitle.textContent = title; if (qMeta.textContent !== meta) qMeta.textContent = meta; qFill.style.width = Math.round(cur / q.n * 100) + '%';
+  if (cur >= q.n && questCool <= 0) { questCool = 1.6; state.questIdx++; state.money += q.r; state.earned += q.r; toast('Görev tamam: ' + q.t + '  +' + q.r); sfx.buy(); burst(actor().pos.clone().setY(1.6), 0xffd84d, 18, 7); floatText(actor().pos, '+' + q.r, 'gold'); save(); }
+}
 // ---------- bitiş ekranı: geliştirecek bir şey kalmayınca ----------
 const finishEl = document.getElementById('finish'); let finishShown = false, finishCheckT = 2;
 const allMaxed = () => pads.every(pd => pd.price() === 'MAX');
@@ -1373,8 +1485,11 @@ function interact(dt) {
   }
   const dropR = mounted ? 2.6 : 1.5;
   if (trough && p.distanceTo(troughZone) < dropR && a.count('corn') > 0 && trough.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); trough.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
+  if (trough2 && p.distanceTo(troughZone2) < dropR && a.count('corn') > 0 && trough2.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); trough2.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
+  if (truck && truck.st === 'loading' && state.order && p.distanceTo(truck.zone) < dropR && a.count(state.order.type) > 0 && truck.wants(state.order.type) && act.dropT <= 0) { const m = a.takeItem(state.order.type); truck.load(m); act.dropT = 0.07; }
   if (coopFeeder && p.distanceTo(coopZone) < dropR && a.count('corn') > 0 && coopFeeder.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); coopFeeder.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
   if (!mounted && milkShelf && p.distanceTo(milkZone) < 1.6 && milkShelf.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf, a);
+  if (!mounted && milkShelf2 && p.distanceTo(milkZone2) < 1.6 && milkShelf2.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf2, a);
   if (!mounted && eggShelf && p.distanceTo(eggZone) < 1.6 && eggShelf.count > 0 && !a.full() && act.takeT <= 0) pickFrom(eggShelf, a);
   if (factory && !mounted) {
     if (p.distanceTo(factory.inZone) < 1.6 && a.count('milk') > 0 && factory.input.canAccept() && act.dropT <= 0) { const m = a.takeItem('milk'); factory.input.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
@@ -1404,8 +1519,10 @@ function guidance() {
   const hasMilk = a.count('milk') > 0, hasCorn = a.count('corn') > 0, hasCheese = a.count('cheese') > 0, hasEgg = a.count('egg') > 0, hasCake = a.count('cake') > 0, hasWheat = a.count('wheat') > 0, hasFlour = a.count('flour') > 0;
   const toBakery = bakery && ((hasEgg && bakery.inEgg.canAccept()) || (hasCheese && bakery.inCheese.canAccept()));
   let target = null, hint = '';
-  const feeders = [trough && { store: trough, zone: troughZone, hint: 'Mısırı ineklerin yemliğine boşalt.' }, coopFeeder && { store: coopFeeder, zone: coopZone, hint: 'Mısırı tavukların yemliğine boşalt.' }].filter(f => f && f.store.canAccept()).sort((f1, f2) => f1.zone.distanceToSquared(p) - f2.zone.distanceToSquared(p));
-  if (hasCake) { target = stallZone; hint = 'Kekleri SAT alanına götür!'; }
+  const feeders = [trough && { store: trough, zone: troughZone, hint: 'Mısırı ineklerin yemliğine boşalt.' }, trough2 && { store: trough2, zone: troughZone2, hint: 'Mısırı güney ahırının yemliğine boşalt.' }, coopFeeder && { store: coopFeeder, zone: coopZone, hint: 'Mısırı tavukların yemliğine boşalt.' }].filter(f => f && f.store.canAccept()).sort((f1, f2) => f1.zone.distanceToSquared(p) - f2.zone.distanceToSquared(p));
+  const truckType = (truck && truck.st === 'loading' && state.order && a.count(state.order.type) > 0) ? state.order.type : null;
+  if (truckType) { target = truck.zone; hint = 'Tıra yükle: market ' + state.order.unit + ' ödüyor!'; }
+  else if (hasCake) { target = stallZone; hint = 'Kekleri SAT alanına götür!'; }
   else if (toBakery) { target = bakery.inZone; hint = 'Yumurta ve peyniri fırına ver: kek çok pahalı!'; }
   else if (hasCheese || hasEgg || (hasMilk && !factory)) { target = stallZone; hint = hasEgg && !hasCheese ? 'Yumurtaları SAT alanına götür!' : 'Ürünleri SAT alanına götür!'; }
   else if (hasMilk && factory) { target = factory.input.canAccept() ? factory.inZone : stallZone; hint = factory.input.canAccept() ? 'Sütü fabrikaya ver: peynir daha pahalı!' : 'Fabrika dolu, sütü SAT alanına götür.'; }
@@ -1418,6 +1535,7 @@ function guidance() {
   else if (mill && mill.output.count > 0) { target = mill.outZone; hint = 'Un hazır, değirmenden al!'; }
   else if (factory && factory.output.count > 0) { target = factory.outZone; hint = 'Peynirler hazır, fabrikadan al!'; }
   else if (milkShelf && milkShelf.count > 0) { target = milkZone; hint = 'Sütler hazır! Raftan topla.'; }
+  else if (milkShelf2 && milkShelf2.count > 0) { target = milkZone2; hint = 'Güney ahırında süt hazır!'; }
   else if (eggShelf && eggShelf.count > 0) { target = eggZone; hint = 'Yumurtalar hazır! Raftan topla.'; }
   else if (cashPile.count > 0) { target = cashZone; hint = 'Parayı topla!'; }
   else {
@@ -1433,6 +1551,9 @@ function guidance() {
 // ---------- başlat ----------
 if (state.fieldB) { buildFieldB(); if (fieldBLock) { scene.remove(fieldBLock); fieldBLock = null; } }
 if (state.barn) buildBarn();
+if (state.barn2) buildBarn2();
+if (state.fieldC) buildFieldC();
+if (state.market) buildMarket();
 if (state.coop) buildCoop();
 if (state.tractor) buildTractor();
 if (state.factory) buildFactory();
@@ -1442,10 +1563,10 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
-const LIM = { xMin: -15.3, xMax: 23.3, zMin: -26.3, zMax: 13.3 };
+const LIM = { xMin: -15.3, xMax: 23.3, zMin: -39.3, zMax: 13.3 };
 // ---------- performans: 60 FPS tavanı, dinamik çözünürlük, pil modu ----------
 const perf = { eco: false, frames: 0, ema: 16.7, slowT: 0, fastT: 0, warm: 0, lastRaf: 0 };
 try { perf.eco = localStorage.getItem('ciftlik-pil') === '1'; } catch (e) { }
@@ -1491,13 +1612,13 @@ function tick(dt) {
   if (mounted) { player.moveDir({ x: 0, z: 0 }, dt); player.g.position.set(0, 0, 0); player.g.rotation.set(0, 0, 0); player.m.legL.rotation.x = player.m.legR.rotation.x = -1.4; }
   interact(dt);
   for (const f of fields) f.update(dt);
-  for (const c of cows) c.update(dt);
+  for (const c of cows) c.update(dt); for (const c of cows2) c.update(dt);
   for (const c of chickens) c.update(dt);
   updateCustomers(dt);
   for (const f of farmers) updateFarmer(f, dt); for (const f of wheatWorkers) updateFarmer(f, dt); updateDriver(dt); if (carrier) updateCarrier(dt);
   if (factory) factory.update(dt);
   if (bakery) bakery.update(dt);
-  if (mill) mill.update(dt);
+  if (mill) mill.update(dt); if (truck) truck.update(dt); updateQuests(dt);
   for (const pd of pads) pd.update(dt);
   state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
   updateFlights(dt); updateParticles(dt); updateFloats(dt); updatePops(dt); updateAppears(dt); updatePuffs(dt); guidance(); updateLevel();
