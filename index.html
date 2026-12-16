@@ -40,6 +40,9 @@
   #vignette { position:fixed; inset:0; pointer-events:none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.22) 100%); }
   #start { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background: linear-gradient(180deg, #8fd3f0 0%, #b9e6f7 45%, #6cc04a 46%, #5aa83c 100%); transition: opacity .45s; }
   #start.hide { opacity:0; pointer-events:none; }
+  #start .ver { position:absolute; right:14px; bottom: calc(env(safe-area-inset-bottom) + 10px); color:#fff; opacity:.65; font-size:12px; font-weight:700; letter-spacing:.3px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+  #update { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%) translateY(-20px); z-index:30; display:none; background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; font-weight:900; font-size:16px; padding:12px 20px; border-radius:16px; border:0; box-shadow:0 10px 26px rgba(0,0,0,.35); cursor:pointer; opacity:0; transition: all .35s cubic-bezier(.2,1.4,.4,1); pointer-events:auto; font-family:inherit; white-space:nowrap; }
+  #update.show { display:block; opacity:1; transform:translateX(-50%) translateY(0); }
   #start .logo { font-size: clamp(34px, 9vw, 56px); font-weight:900; color:#fff; letter-spacing:-1px; text-shadow: 0 4px 0 #2e7d32, 0 8px 22px rgba(0,0,0,.25); text-align:center; line-height:1.05; animation: logoIn .8s cubic-bezier(.2,1.4,.4,1) both; }
   #start .sub { color:#fff; font-weight:700; font-size:16px; text-shadow:0 2px 6px rgba(0,0,0,.3); opacity:.95; margin-bottom:10px; }
   #playBtn { pointer-events:auto; border:4px solid #fff; border-radius:999px; padding:16px 56px; font-size:26px; font-weight:900; color:#fff; letter-spacing:1px; background: linear-gradient(180deg,#ffd84d,#f0a500); box-shadow: 0 8px 0 #b87a00, 0 14px 30px rgba(0,0,0,.3); cursor:pointer; animation: pulse 1.4s ease-in-out infinite; }
@@ -90,7 +93,8 @@
   <div id="hint">Ekrana bas ve sürükle: tarlaya koş, mısırları biç!</div>
 </div>
 <div id="joy"><div id="knob"></div></div>
-<div id="start"><div class="logo">🌽 KÖVE GİDEM<br>HACIM</div><div class="sub">Hacım köve gidem mi len?</div><button id="playBtn">OYNA</button></div>
+<div id="start"><div class="logo">🌽 KÖVE GİDEM<br>HACIM</div><div class="sub">Hacım köve gidem mi len?</div><button id="playBtn">OYNA</button><div class="ver" id="verTag"></div></div>
+<button id="update">Yeni sürüm var! Dokun, güncelle</button>
 <div id="finish"><div class="card"><div class="trophy">🏆</div><div class="ttl">Köve gittin hacım!</div><div class="sub">Geliştirecek bir şey kalmadı. Harika iş çıkardın!</div>
   <div class="stats"><div><b id="fEarned">0</b><span>Toplam kazanç</span></div><div><b id="fSold">0</b><span>Satılan ürün</span></div><div><b id="fTime">0</b><span>Süre</span></div><div><b id="fLvl">0</b><span>Seviye</span></div></div>
   <button id="fRestart">Yeniden Başla</button><button id="fStay">Çiftlikte Kal</button></div></div>
@@ -106,6 +110,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
+const GAME_VERSION = 19; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48 };
 const C = { grass: 0x6cc04a, soil: 0x5a371c, dirt: 0xd4a469, wood: 0xb5773f, woodDark: 0x7d4a1f, hay: 0xf2c75c };
@@ -1397,6 +1402,25 @@ document.getElementById('muteBtn').addEventListener('click', e => { muted = !mut
 const startEl = document.getElementById('start');
 function startGame() { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); music.next = audioCtx.currentTime + 0.15; startEl.classList.add('hide'); setTimeout(() => startEl.remove(), 500); }
 document.getElementById('playBtn').addEventListener('click', startGame);
+document.getElementById('verTag').textContent = 'v' + GAME_VERSION;
+// Sürüm kontrolü: GitHub Pages / tarayıcı önbelleği eski sayfayı tutarsa yeni sürümü haber ver.
+const updateEl = document.getElementById('update');
+let newestVer = GAME_VERSION, lastVerCheck = 0;
+async function checkVersion(force) {
+  const now = Date.now();
+  if (!force && now - lastVerCheck < 60000) return;
+  lastVerCheck = now;
+  try {
+    const r = await fetch('version.json?t=' + now, { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (typeof j.v === 'number' && j.v > GAME_VERSION) { newestVer = j.v; updateEl.classList.add('show'); }
+  } catch (e) { }
+}
+updateEl.addEventListener('click', () => { save(); location.replace(location.pathname + '?v=' + newestVer); });
+setTimeout(() => checkVersion(true), 1500);
+setInterval(() => checkVersion(false), 10 * 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(false); });
 const lvlFill = document.getElementById('lvlFill'), lvlTxt = document.getElementById('lvlTxt');
 const levelOf = (e) => Math.floor(Math.sqrt(e / 150)) + 1;
 let shownLvl = levelOf(state.earned);
@@ -1564,7 +1588,7 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { version: GAME_VERSION, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 const LIM = { xMin: -15.3, xMax: 23.3, zMin: -39.3, zMax: 13.3 };
