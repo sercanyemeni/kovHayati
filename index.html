@@ -110,9 +110,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
-const GAME_VERSION = 20; // her yayında +1; version.json ile aynı olmalı
+const GAME_VERSION = 21; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48 };
+const SLOT = { egg: 0.25 }; // sırtta kapladığı yer: yumurta satır başına 4'lü dizilir, çeyrek yer tutar
 const C = { grass: 0x6cc04a, soil: 0x5a371c, dirt: 0xd4a469, wood: 0xb5773f, woodDark: 0x7d4a1f, hay: 0xf2c75c };
 const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 
@@ -544,8 +545,10 @@ class Carrier {
   constructor(speed, capacity) { this.speed = speed; this.capacity = capacity; this.items = []; this.incoming = 0; this.vel = new THREE.Vector3(); this.heading = 0; this.moveAmt = 0; this.tilt = new THREE.Vector2(); this.lastHeading = 0; this.swing = 0; }
   get pos() { return this.g.position; }
   count(type) { return type ? this.items.filter(i => i.userData.type === type).length : this.items.length; }
-  full() { return this.items.length + this.incoming >= this.capacity; }
-  addItem(mesh) { if (this.incoming > 0) this.incoming--; this.g.add(mesh); mesh.position.copy(this.g.worldToLocal(mesh.getWorldPosition(new THREE.Vector3()))); mesh.rotation.set(0, 0, 0); this.items.push(mesh); pop(mesh, 1.3); }
+  load() { let l = this.incoming; for (const it of this.items) l += SLOT[it.userData.type] || 1; return l; }
+  full() { return this.load() >= this.capacity - 1e-6; }
+  reserve(type) { this.incoming += SLOT[type] || 1; }
+  addItem(mesh) { const sl = SLOT[mesh.userData.type] || 1; if (this.incoming > 0) this.incoming = Math.max(0, this.incoming - sl); this.g.add(mesh); mesh.position.copy(this.g.worldToLocal(mesh.getWorldPosition(new THREE.Vector3()))); mesh.rotation.set(0, 0, 0); this.items.push(mesh); pop(mesh, 1.3); }
   takeItem(type) {
     let idx = -1; for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].userData.type === type) { idx = i; break; }
     if (idx < 0) return null; const m = this.items.splice(idx, 1)[0];
@@ -597,7 +600,7 @@ class Human extends Carrier {
     super(speed, capacity); this.m = makeHuman(opts); this.g = this.m.group; scene.add(this.g); this.walkT = 0; this.puffT = 0;
     this.maxLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: maxTex(), transparent: true, depthTest: false })); this.maxLabel.scale.set(1.6, 0.6, 1); this.maxLabel.visible = false; this.g.add(this.maxLabel);
   }
-  stackTopWorld() { const h = this.items.reduce((a, i) => a + ITEM_H[i.userData.type], 0); return this.g.localToWorld(new THREE.Vector3(0, 0.7 + h, -0.5)); }
+  stackTopWorld() { const h = this.items.reduce((a, i) => a + ITEM_H[i.userData.type] * (SLOT[i.userData.type] || 1), 0); return this.g.localToWorld(new THREE.Vector3(0, 0.7 + h, -0.5)); }
   moveDir(dir, dt) {
     this.steer(dir, dt, 16);
     this.walkT += dt * (6 + 9 * this.moveAmt) * (this.moveAmt > 0.05 ? 1 : 0);
@@ -607,13 +610,16 @@ class Human extends Carrier {
     this.g.position.y = Math.abs(Math.sin(this.walkT)) * 0.05 * this.moveAmt;
     this.m.torso.rotation.x = THREE.MathUtils.lerp(this.m.torso.rotation.x, 0.2 * this.moveAmt, lerpF(8, dt));
     this.puffT -= dt; if (this.moveAmt > 0.55 && this.puffT <= 0 && this.g.parent === scene) { this.puffT = 0.16; puff(this.g.localToWorld(new THREE.Vector3(rnd(-0.2, 0.2), 0.12, -0.35)), 0.75); }
-    let h = 0.7;
+    let h = 0.7, eggN = 0; // yumurtalar sırtta 2x2 = satır başına 4
     for (let i = 0; i < this.items.length; i++) {
-      const it = this.items[i]; const k = i / 8;
-      tmpV2.set(this.tilt.x * k * 0.9, h, -0.5 + this.tilt.y * k);
+      const it = this.items[i], type = it.userData.type; const k = i / 8; let ox = 0, oz = 0;
+      if (type === 'egg') { const q = eggN % 4; ox = q % 2 ? 0.15 : -0.15; oz = q < 2 ? -0.13 : 0.13; eggN++; }
+      else if (eggN % 4) { h += ITEM_H.egg; eggN = 0; }
+      tmpV2.set(this.tilt.x * k * 0.9 + ox, h, -0.5 + this.tilt.y * k + oz);
       it.position.lerp(tmpV2, lerpF(22, dt)); it.rotation.z = this.tilt.x * k * 0.5; it.rotation.x = -this.tilt.y * k * 0.6; it.rotation.y = (i % 2) * Math.PI / 2;
-      h += ITEM_H[it.userData.type];
+      if (type === 'egg') { if (eggN % 4 === 0) h += ITEM_H.egg; } else h += ITEM_H[type];
     }
+    if (eggN % 4) h += ITEM_H.egg;
     this.maxLabel.visible = this.full(); if (this.maxLabel.visible) this.maxLabel.position.set(0, h + 0.5, -0.5);
     this.m.body.scale.lerp(tmpV.set(1, 1, 1), lerpF(12, dt));
   }
@@ -657,7 +663,7 @@ class Tractor extends Carrier {
 // ---------- oyun durumu ----------
 const state = {
   money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0, fieldC: false, barn2: false, cows2: 0, market: false, deliveries: 0, order: null, soldBy: {}, questIdx: 0,
-  capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, playTime: 0, finished: false,
+  capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, chickenLvl: 0, eggLvl: 0, eggPool: 0, playTime: 0, finished: false,
 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(state, s); } catch (e) { }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { } }
@@ -673,7 +679,8 @@ const UP = {
   tractorN: () => 3 + state.tractorLvl,
   tractorR: () => 2.1 + state.tractorLvl * 0.35,
   cowEat: () => 3.2 / (1 + 0.3 * state.milkLvl),
-  chickenEat: () => 2.4,
+  chickenEat: () => 2.4 / (1 + 0.35 * state.chickenLvl),
+  eggYield: () => 1 + state.eggLvl, // bir mısırdan çıkan yumurta
   carrierSpeed: () => 5.5 + state.carrierLvl * 1.3,
   carrierCap: () => 8 + state.carrierLvl * 4,
   factoryTime: () => 2.5 / (1 + 0.35 * state.factoryLvl),
@@ -783,7 +790,7 @@ class Field {
   ripeNear(pos, r) { let best = null, bd = r * r; for (const t of this.tiles) if (t.grow >= 1) { const d = t.world.distanceToSquared(pos); if (d < bd) { bd = d; best = t; } } return best; }
   harvest(tile, who) {
     tile.grow = 0; this.setTile(tile); who.swing = 0.25;
-    const item = makeItem(this.crop); const from = tile.world.clone(); from.y = 1.2; who.incoming++;
+    const item = makeItem(this.crop); const from = tile.world.clone(); from.y = 1.2; who.reserve(this.crop);
     fly(item, from, () => who.stackTopWorld(), 0.28, (m) => who.addItem(m), 1.2);
     burst(from, this.crop === 'wheat' ? 0xe8cb6e : 0x6fcf5a, 5, 3); sfx.harvest(); if (who.m) who.m.body.scale.set(1.08, 0.92, 1.08);
   }
@@ -895,26 +902,28 @@ class Animal {
   }
   randomSpot() { const a = this.area; return new THREE.Vector3(rnd(a.cx - a.w / 2 + 1.3, a.cx + a.w / 2 - 1.3), 0, rnd(a.cz - a.d / 2 + 1.2, a.cz + a.d / 2 - 1.2)); }
   update(dt) {
-    const feeder = this.cfg.feeder(), shelf = this.cfg.shelf();
+    const feeder = this.cfg.feeder();
     if (!this.eating) {
       const d = tmpV.subVectors(this.target, this.g.position); d.y = 0;
       if (d.length() > 0.3) { d.normalize(); this.g.position.addScaledVector(d, dt * this.cfg.speed); const want = Math.atan2(d.x, d.z) - Math.PI / 2; let dd = want - this.heading; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); this.heading += dd * lerpF(5, dt); this.g.rotation.y = this.heading; }
       else { this.wait -= dt; if (this.wait < 0) { this.target = this.randomSpot(); this.wait = rnd(1, 4); } }
       this.animIdle(dt);
     }
-    if (!this.eating && feeder.count > 0 && shelf.canAccept()) {
+    if (!this.eating && feeder.count > 0 && this.canProduce()) {
       const corn = feeder.take(); this.eating = true; this.progress = 0.0001;
       fly(corn, corn.position.clone(), () => this.g.localToWorld(tmpV2.copy(this.mouth)), 0.5, (m) => { scene.remove(m); burst(m.position, 0xf2c230, 4, 2); }, 1.5);
       if (Math.random() < 0.3) this.cfg.sound();
     }
     if (this.eating) {
       this.progress += dt / this.cfg.eatTime(); this.animEat(dt);
-      if (this.progress >= 1) { this.eating = false; this.progress = 0; this.animDone(); shelf.receive(makeItem(this.cfg.product), this.g.localToWorld(this.spawn.clone()), 0.6); }
+      if (this.progress >= 1) { this.eating = false; this.progress = 0; this.animDone(); this.produce(); }
     }
     this.bar.scale.x = Math.max(0.001, this.progress); this.bar.position.x = -(1 - this.progress) * 0.55;
     this.bar.visible = this.barBg.visible = this.eating; this.barBg.quaternion.copy(camera.quaternion); this.bar.quaternion.copy(camera.quaternion);
   }
   animIdle() { }
+  canProduce() { return this.cfg.shelf().canAccept(); }
+  produce() { this.cfg.shelf().receive(makeItem(this.cfg.product), this.g.localToWorld(this.spawn.clone()), 0.6); }
 }
 const pen = { cx: 7.5, cz: -8.5, w: 9, d: 7 };
 let trough = null, milkShelf = null, troughZone = null, milkZone = null;
@@ -978,10 +987,52 @@ function syncCows() { while (cows.length < state.cows) cows.push(new Cow()); if 
 
 // ---------- tavuk kümesi (kilitli başlar) ----------
 const coop = { cx: -11, cz: 10.5, w: 7, d: 5.5 };
-let coopFeeder = null, eggShelf = null, coopZone = null, eggZone = null;
+let coopFeeder = null, eggPool = null, coopZone = null;
+const EGG_POOL_CAP = 5000, POOL_SP = 0.36;
+// ---------- yumurta havuzu: kümes zemini yumurtayla dolar. Tek InstancedMesh; matrisler yalnızca değişince yazılır, kare başına iş yok ----------
+class EggPool {
+  constructor(A) {
+    const L = A.cx - A.w / 2, T = A.cz - A.d / 2, B = A.cz + A.d / 2;
+    const cols = Math.floor((A.w - 1.0) / POOL_SP), rows = Math.floor((A.d - 1.0) / POOL_SP), x0 = A.cx - (cols - 1) / 2 * POOL_SP, z0 = A.cz - (rows - 1) / 2 * POOL_SP;
+    this.slots = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = x0 + c * POOL_SP, z = z0 + r * POOL_SP; if (x < L + 2.7 && z > B - 2.5) continue; this.slots.push({ i: this.slots.length, x: x + rnd(-0.05, 0.05), z: z + rnd(-0.05, 0.05), rot: rnd(0, 6.28), on: false }); }
+    this.N = this.slots.length; this.im = new THREE.InstancedMesh(geo.egg, mat(0xfff1dc), this.N); this.im.castShadow = true; this.im.frustumCulled = false; scene.add(this.im);
+    for (const sl of this.slots) this.setSlot(sl, false);
+    // havuz ortadan dışa doğru dolar (pop sondan alır: en yakın slot en sonda)
+    const d2 = (sl) => (sl.x - A.cx) ** 2 + (sl.z - A.cz) ** 2; this.empty = this.slots.slice().sort((a, b) => d2(b) - d2(a));
+    this.visible = 0; this.refill = []; this.dirty = true; this.zone = new THREE.Vector3(A.cx, 0, A.cz);
+    this.label = new CountLabel(scene, 'egg', new THREE.Vector3(L + 1.4, 2.5, B - 1.3));
+    this.fill(); this.flush();
+  }
+  get count() { return state.eggPool; }
+  get type() { return 'egg'; }
+  setSlot(sl, on) { sl.on = on; const sc = on ? 1 : 0.0001; _e.set(0, sl.rot, 0); _q.setFromEuler(_e); _s.set(sc, sc * 1.25, sc); _m.compose(tmpV.set(sl.x, on ? 0.17 : -1, sl.z), _q, _s); this.im.setMatrixAt(sl.i, _m); this.dirty = true; }
+  fill() { while (this.visible < state.eggPool && this.empty.length) { this.setSlot(this.empty.pop(), true); this.visible++; } }
+  flush() { if (this.dirty) { this.im.instanceMatrix.needsUpdate = true; this.dirty = false; } }
+  add(n) { state.eggPool = Math.min(EGG_POOL_CAP, state.eggPool + n); this.fill(); }
+  // tavuk yumurtayı havuza bırakır: bir yumurta uçar, varınca n tanesi belirir (verim yükseltmesi)
+  layFrom(from, n) {
+    const sl = this.empty.length ? this.empty[this.empty.length - 1] : this.slots[Math.floor(Math.random() * this.N)];
+    const m = makeItem('egg'); fly(m, from, () => tmpV2.set(sl.x, 0.17, sl.z), 0.5, (x) => { scene.remove(x); this.add(n); if (n > 1) burst(x.position, 0xfff1dc, 3, 2); }, 1.2);
+  }
+  nearest(pos, r) { let best = null, bd = r * r; for (const sl of this.slots) if (sl.on) { const dx = sl.x - pos.x, dz = sl.z - pos.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = sl; } } return best; }
+  // en yakın yumurtayı alır, yerine bir ürün mesh'i döndürür (sırta uçurmak için); havuzda fazlası varsa boşalan yer kısa süre sonra dolar
+  take(near, r = Infinity) {
+    const sl = this.nearest(near || this.zone, r); if (!sl) return null;
+    this.setSlot(sl, false); this.visible--; state.eggPool--; this.refill.push({ sl, t: 0.45 });
+    const m = makeItem('egg'); scene.add(m); m.position.set(sl.x, 0.17, sl.z); return m;
+  }
+  update(dt) {
+    if (this.refill.length) { for (let i = this.refill.length - 1; i >= 0; i--) { const q = this.refill[i]; q.t -= dt; if (q.t <= 0) { this.empty.push(q.sl); this.refill.splice(i, 1); } } }
+    if (this.visible < state.eggPool && this.empty.length) this.fill();
+    this.flush(); this.label.set(state.eggPool, state.eggPool > 0);
+  }
+}
 const chickens = [];
 class Chicken extends Animal {
-  constructor() { super(coop, { feeder: () => coopFeeder, shelf: () => eggShelf, eatTime: UP.chickenEat, product: 'egg', speed: 1.7, sound: sfx.cluck }); }
+  constructor() { super(coop, { feeder: () => coopFeeder, eatTime: UP.chickenEat, product: 'egg', speed: 1.7, sound: sfx.cluck }); }
+  canProduce() { return !!eggPool && state.eggPool < EGG_POOL_CAP; }
+  produce() { eggPool.layFrom(this.g.localToWorld(this.spawn.clone()), UP.eggYield()); }
   build(g) {
     const body = sphere(0.32, 0xfafafa, 0, 0.5, 0); body.scale.set(1.15, 0.95, 1); g.add(body);
     this.head = sphere(0.19, 0xfafafa, 0.38, 0.82, 0); g.add(this.head);
@@ -1007,7 +1058,8 @@ function buildCoop() {
   flat(coop.w, coop.d, new THREE.MeshStandardMaterial({ map: sandTex, roughness: 1 }), coop.cx, coop.cz, 0.016);
   const L = coop.cx - coop.w / 2, R = coop.cx + coop.w / 2, T = coop.cz - coop.d / 2, B = coop.cz + coop.d / 2;
   fenceLine(L, T, coop.cx - 1.5, T); fenceLine(coop.cx + 1.5, T, R, T);
-  fenceLine(L, B, R, B); fenceLine(L, T, L, B); fenceLine(R, T, R, B);
+  fenceLine(L, B, R, B); fenceLine(L, T, L, B); fenceLine(R, T, R, coop.cz - 1.4); fenceLine(R, coop.cz + 1.4, R, B); // doğu tarafta giriş
+  flat(1.6, 2.6, new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 1 }), R + 0.2, coop.cz, 0.02);
   // küçük kümes evi
   const houseG = new THREE.Group(); houseG.position.set(L + 1.4, 0, B - 1.3); scene.add(houseG);
   houseG.add(box(1.8, 1.3, 1.6, 0xc0392b, 0, 0.65, 0)); houseG.add(box(2.1, 0.25, 1.9, 0x7a4b22, 0, 1.4, 0)); houseG.add(box(0.6, 0.7, 0.1, 0x3e2723, 0, 0.4, 0.82)); bakeStatic(houseG); appear(houseG);
@@ -1016,11 +1068,10 @@ function buildCoop() {
   coopFeeder = new Store(feederG, { cols: 4, rows: 1, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.52, 0), max: 12, type: 'corn' }); appear(feederG, 0.1);
   coopZone = new THREE.Vector3(coop.cx, 0, T - 1.2);
   flat(2.8, 2.2, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), coopZone.x, coopZone.z, 0.03);
-  const shelfG = new THREE.Group(); shelfG.position.set(R + 1.0, 0, coop.cz + 1.2); scene.add(shelfG);
-  shelfG.add(box(1.0, 0.1, 2.2, C.wood, 0, 0.75, 0)); [[-0.4, -1.0], [0.4, -1.0], [-0.4, 1.0], [0.4, 1.0]].forEach(([x, z]) => shelfG.add(box(0.12, 0.75, 0.12, C.woodDark, x, 0.37, z)));
-  eggShelf = new Store(shelfG, { cols: 2, rows: 5, dx: 0.38, dz: 0.4, dy: 0.26, origin: new THREE.Vector3(0, 0.8, 0), max: 30, type: 'egg' }); appear(shelfG, 0.2);
-  eggZone = new THREE.Vector3(shelfG.position.x + 1.2, 0, shelfG.position.z);
-  blocks.push(coop);
+  eggPool = new EggPool(coop);
+  // çitler engel, içerisi serbest: oyuncu doğu kapısından girip yumurta toplar
+  blocks.push({ cx: coop.cx, cz: T, w: coop.w, d: 0.2 }, { cx: coop.cx, cz: B, w: coop.w, d: 0.2 }, { cx: L, cz: coop.cz, w: 0.2, d: coop.d },
+    { cx: R, cz: (T + coop.cz - 1.4) / 2, w: 0.2, d: coop.cz - 1.4 - T }, { cx: R, cz: (B + coop.cz + 1.4) / 2, w: 0.2, d: B - coop.cz - 1.4 });
   while (chickens.length < Math.max(3, state.chickens)) chickens.push(new Chicken()); state.chickens = chickens.length;
 }
 function syncChickens() { while (chickens.length < state.chickens) chickens.push(new Chicken()); }
@@ -1152,7 +1203,7 @@ class Customer {
       if (at) {
         const st = stallStores[this.want]; this.buyT -= dt;
         if (st.count > 0 && this.buyT <= 0) {
-          const it = st.take(); this.buyT = 0.11; this.got++; this.h.incoming++;
+          const it = st.take(); this.buyT = 0.11; this.got++; this.h.reserve(it.userData.type);
           fly(it, it.position.clone(), () => this.h.stackTopWorld(), 0.25, (m) => this.h.addItem(m), 1.0);
           payCash(PRICES[this.want]);
           sfx.pay(); state.sold++; state.soldBy[this.want] = (state.soldBy[this.want] || 0) + 1;
@@ -1242,6 +1293,8 @@ new Pad({ x: 14.5, z: -33.5, icon: '🐄', title: 'Güney İnek +1', price: () =
 new Pad({ x: DOCK.x, z: DOCK.z + 0.4, icon: '🚛', title: 'Market Anlaşması', price: () => state.market ? 'MAX' : 800, onBuy: () => { state.market = true; buildMarket(); }, visible: () => state.barn && state.earned > 800 });
 // --- tavuk kümesi ---
 new Pad({ x: coop.cx, z: coop.cz, icon: '🐔', title: 'Tavuk Kümesi', price: () => state.coop ? 'MAX' : 400, onBuy: () => { state.coop = true; buildCoop(); }, visible: () => state.barn && state.earned > 250 });
+new Pad({ x: -4.6, z: 12.7, icon: '🐓', title: 'Tavuk Hızı', lvl: () => state.chickenLvl, price: () => state.chickenLvl >= 6 ? 'MAX' : lvlPrice(120, 1.55, state.chickenLvl), onBuy: () => { state.chickenLvl++; }, visible: () => state.coop });
+new Pad({ x: -8.2, z: 5.4, icon: '🥚', title: 'Yumurta Verimi', lvl: () => state.eggLvl, price: () => state.eggLvl >= 5 ? 'MAX' : lvlPrice(200, 1.7, state.eggLvl), onBuy: () => { state.eggLvl++; }, visible: () => state.coop });
 new Pad({ x: -2.5, z: 11.8, icon: '🐔', title: 'Tavuk +1', price: () => state.chickens >= 10 ? 'MAX' : lvlPrice(60, 1.45, state.chickens - 3), onBuy: () => { state.chickens++; syncChickens(); }, visible: () => state.coop });
 
 // ---------- traktör kurulum / binme ----------
@@ -1346,7 +1399,7 @@ function carrierSources() {
   if (milkShelf) s.push({ job: 'milk', zone: milkZone, store: milkShelf });
   if (milkShelf2) s.push({ job: 'milk2', zone: milkZone2, store: milkShelf2 });
   if (factory) s.push({ job: 'cheese', zone: factory.outZone, store: factory.output });
-  if (eggShelf) s.push({ job: 'egg', zone: eggZone, store: eggShelf });
+  if (eggPool) s.push({ job: 'egg', zone: eggPool.zone, store: eggPool });
   if (bakery) s.push({ job: 'cake', zone: bakery.outZone, store: bakery.output });
   if (mill) s.push({ job: 'flour', zone: mill.outZone, store: mill.output });
   return s;
@@ -1356,7 +1409,7 @@ function updateCarrier(dt) {
   if (a.st === 'pick') {
     const src = srcs.find(s => s.job === a.job) || srcs[0];
     if (carrier.goTo(src.zone, dt, 0.6)) {
-      if (src.store.count > 0 && !carrier.full() && a.t <= 0) { const m = src.store.take(); carrier.incoming++; fly(m, m.position.clone(), () => carrier.stackTopWorld(), 0.25, (x) => carrier.addItem(x), 0.9); a.t = 0.1; }
+      if (src.store.count > 0 && !carrier.full() && a.t <= 0) { const m = src.store.take(carrier.pos); if (m) { carrier.reserve(m.userData.type); fly(m, m.position.clone(), () => carrier.stackTopWorld(), 0.25, (x) => carrier.addItem(x), 0.9); } a.t = src.store === eggPool ? 0.05 : 0.1; }
       else if (carrier.count() > 0 && (carrier.full() || src.store.count === 0)) a.st = 'drop';
       else if (carrier.count() === 0 && src.store.count === 0) { const alt = srcs.find(s => s.store.count > 0); if (alt) a.job = alt.job; else carrier.moveDir({ x: 0, z: 0 }, dt); }
       else carrier.moveDir({ x: 0, z: 0 }, dt);
@@ -1531,7 +1584,7 @@ const arrowM = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 10), new THREE.M
 
 // ---------- etkileşimler ----------
 const act = { harvestT: 0, dropT: 0, takeT: 0, cashT: 0 };
-function pickFrom(store, a) { const m = store.take(); a.incoming++; fly(m, m.position.clone(), () => a.stackTopWorld(), 0.25, (x) => a.addItem(x), 0.9); act.takeT = 0.07; sfx.harvest(); }
+function pickFrom(store, a) { const m = store.take(); a.reserve(m.userData.type); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.25, (x) => a.addItem(x), 0.9); act.takeT = 0.07; sfx.harvest(); }
 function interact(dt) {
   act.harvestT -= dt; act.dropT -= dt; act.takeT -= dt; act.cashT -= dt;
   const a = actor(); const p = a.pos;
@@ -1548,7 +1601,7 @@ function interact(dt) {
   if (coopFeeder && p.distanceTo(coopZone) < dropR && a.count('corn') > 0 && coopFeeder.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); coopFeeder.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
   if (!mounted && milkShelf && p.distanceTo(milkZone) < 1.6 && milkShelf.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf, a);
   if (!mounted && milkShelf2 && p.distanceTo(milkZone2) < 1.6 && milkShelf2.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf2, a);
-  if (!mounted && eggShelf && p.distanceTo(eggZone) < 1.6 && eggShelf.count > 0 && !a.full() && act.takeT <= 0) pickFrom(eggShelf, a);
+  if (!mounted && eggPool && state.eggPool > 0 && !a.full() && act.takeT <= 0) { const m = eggPool.take(p, 1.3); if (m) { a.reserve('egg'); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.22, (x) => a.addItem(x), 0.9); act.takeT = 0.04; if (Math.random() < 0.3) sfx.harvest(); } }
   if (factory && !mounted) {
     if (p.distanceTo(factory.inZone) < 1.6 && a.count('milk') > 0 && factory.input.canAccept() && act.dropT <= 0) { const m = a.takeItem('milk'); factory.input.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
     if (p.distanceTo(factory.outZone) < 1.6 && factory.output.count > 0 && !a.full() && act.takeT <= 0) pickFrom(factory.output, a);
@@ -1564,7 +1617,7 @@ function interact(dt) {
     if (!mounted && p.distanceTo(mill.outZone) < 1.6 && mill.output.count > 0 && !a.full() && act.takeT <= 0) pickFrom(mill.output, a);
   }
   if (p.distanceTo(stallZone) < (mounted ? 2.8 : 1.8) && act.dropT <= 0) {
-    for (const type of SELL_ORDER) if (a.count(type) > 0 && stallStores[type].canAccept()) { const m = a.takeItem(type); stallStores[type].receive(m, m.position.clone(), 0.22); act.dropT = 0.045; sfx.drop(); break; }
+    for (const type of SELL_ORDER) if (a.count(type) > 0 && stallStores[type].canAccept()) { const m = a.takeItem(type); stallStores[type].receive(m, m.position.clone(), 0.22); act.dropT = type === 'egg' ? 0.022 : 0.045; sfx.drop(); break; }
   }
   if (p.distanceTo(cashZone) < (mounted ? 2.6 : 1.8) && cashPile.count > 0 && act.cashT <= 0) {
     act.cashT = 0.03; const c = cashPile.take(); const v = c.userData.value || 4;
@@ -1594,7 +1647,7 @@ function guidance() {
   else if (factory && factory.output.count > 0) { target = factory.outZone; hint = 'Peynirler hazır, fabrikadan al!'; }
   else if (milkShelf && milkShelf.count > 0) { target = milkZone; hint = 'Sütler hazır! Raftan topla.'; }
   else if (milkShelf2 && milkShelf2.count > 0) { target = milkZone2; hint = 'Güney ahırında süt hazır!'; }
-  else if (eggShelf && eggShelf.count > 0) { target = eggZone; hint = 'Yumurtalar hazır! Raftan topla.'; }
+  else if (eggPool && state.eggPool > 0) { target = eggPool.zone; hint = 'Kümeste yumurta var! İçinden yürüyerek topla.'; }
   else if (cashPile.count > 0) { target = cashZone; hint = 'Parayı topla!'; }
   else {
     const affordable = pads.filter(pd => pd.g.visible && state.money >= pd.price()).sort((x, y) => x.price() - y.price())[0];
@@ -1621,7 +1674,7 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { version: GAME_VERSION, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggShelf() { return eggShelf; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { version: GAME_VERSION, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 const LIM = { xMin: -15.3, xMax: 23.3, zMin: -39.3, zMax: 13.3 };
@@ -1672,6 +1725,7 @@ function tick(dt) {
   for (const f of fields) f.update(dt);
   for (const c of cows) c.update(dt); for (const c of cows2) c.update(dt);
   for (const c of chickens) c.update(dt);
+  if (eggPool) eggPool.update(dt);
   updateCustomers(dt);
   for (const f of farmers) updateFarmer(f, dt); for (const f of wheatWorkers) updateFarmer(f, dt); updateDriver(dt); if (carrier) updateCarrier(dt);
   if (factory) factory.update(dt);
@@ -1686,7 +1740,8 @@ function tick(dt) {
   sun.position.copy(ap).add(tmpV.set(10, 22, 6)); sun.target.position.copy(ap);
   shownMoney += (state.money - shownMoney) * lerpF(10, dt); if (Math.abs(shownMoney - state.money) < 0.6) shownMoney = state.money;
   const mTxt = Math.round(shownMoney).toLocaleString('tr-TR'); if (moneyVal.textContent !== mTxt) moneyVal.textContent = mTxt;
-  const bTxt = (mounted ? '🚜 ' : '') + a.count() + '/' + a.capacity; if (bagVal.textContent !== bTxt) bagVal.textContent = bTxt;
+  const onlyEggs = a.items.length > 0 && a.items.every(i => i.userData.type === 'egg');
+  const bTxt = (mounted ? '🚜 ' : '') + (onlyEggs ? a.count() + '/' + a.capacity * 4 : Math.ceil(a.load() - a.incoming - 1e-6) + '/' + a.capacity); if (bagVal.textContent !== bTxt) bagVal.textContent = bTxt;
   if (isMobile && !perf.eco && (perf.frames++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   if (!window.__game.noRender) renderer.render(scene, camera);
 }
