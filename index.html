@@ -110,7 +110,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
-const GAME_VERSION = 22; // her yayında +1; version.json ile aynı olmalı
+const GAME_VERSION = 23; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48 };
 const SLOT = { egg: 0.25 }; // sırtta kapladığı yer: yumurta satır başına 4'lü dizilir, çeyrek yer tutar
@@ -122,7 +122,7 @@ const BASE_DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2); le
 renderer.setPixelRatio(curDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 if (isMobile) renderer.shadowMap.autoUpdate = false; // telefonda gölge haritası iki karede bir yenilenir
 document.body.appendChild(renderer.domElement);
@@ -130,14 +130,16 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bdcf7); scene.fog = new THREE.Fog(0x9bdcf7, 42, 95);
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
-const CAM_OFF = new THREE.Vector3(0, 15.5, 9.5);
+const CAM_YAW = 0.56; // ~32°: eğik izometrik bakış
+const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * 9.5, 15.5, Math.cos(CAM_YAW) * 9.5);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 let zoom = 1; try { zoom = Math.min(1.6, Math.max(0.55, parseFloat(localStorage.getItem('ciftlik-zoom')) || 1)); } catch (e) { }
 function setZoom(z) { zoom = Math.min(1.6, Math.max(0.55, z)); }
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 function camOff() { const a = innerWidth / innerHeight; return tmpV3.copy(CAM_OFF).multiplyScalar((a < 0.6 ? 1.6 : a < 0.8 ? 1.4 : a < 1.1 ? 1.15 : 1) * zoom); }
 
-scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x5f9c3c, 1.1));
-const sun = new THREE.DirectionalLight(0xfff0d6, 2.6);
+scene.add(new THREE.HemisphereLight(0xdcf2ff, 0x74bd4c, 1.25));
+const sun = new THREE.DirectionalLight(0xffe6bd, 2.9);
 sun.position.set(10, 22, 6); sun.castShadow = true;
 sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
 sun.shadow.camera.left = -24; sun.shadow.camera.right = 24; sun.shadow.camera.top = 24; sun.shadow.camera.bottom = -24;
@@ -163,7 +165,7 @@ function bakeStatic(parent, exclude = []) {
 }
 function disposeBaked(root) { root.traverse(o => { if (o.userData && o.userData.baked) o.geometry.dispose(); }); }
 function cone(r, h, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(color)); m.position.set(x, y, z); m.castShadow = true; return m; }
-function flat(w, d, material, x, z, y = 0.02) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; scene.add(p); return p; }
+function flat(w, d, material, x, z, y = 0.02, rotY = 0) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material); p.rotation.x = -Math.PI / 2; if (rotY) p.rotateOnWorldAxis(Y_AXIS, rotY); p.position.set(x, y, z); p.receiveShadow = true; scene.add(p); return p; }
 const lerpF = (rate, dt) => 1 - Math.exp(-rate * dt);
 let nowT = 0; // oyun zamanı (sn), her karede güncellenir
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -194,11 +196,11 @@ function lockedTex(label) {
 }
 function padTex(icon, title, price, lvl) {
   return cached('pad|' + icon + title + price + '|' + lvl, () => canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = '#f2f4ea'; rr(x, 10, 10, w - 20, h - 20, 44); x.fill();
-    x.strokeStyle = '#3f6f36'; x.lineWidth = 12; rr(x, 10, 10, w - 20, h - 20, 44); x.stroke();
+    x.fillStyle = 'rgba(30,38,34,0.92)'; rr(x, 10, 10, w - 20, h - 20, 44); x.fill();
+    x.strokeStyle = '#9ad67a'; x.lineWidth = 10; rr(x, 10, 10, w - 20, h - 20, 44); x.stroke();
     x.font = '92px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(icon, w / 2, 86);
-    x.fillStyle = '#2c3b2a'; x.font = 'bold 28px sans-serif'; x.fillText(title, w / 2, 152);
-    if (lvl) { x.fillStyle = '#3f6f36'; rr(x, w - 92, 22, 70, 36, 18); x.fill(); x.fillStyle = '#fff'; x.font = '900 24px sans-serif'; x.fillText(lvl, w - 57, 41); }
+    x.fillStyle = '#ffffff'; x.font = 'bold 28px sans-serif'; x.fillText(title, w / 2, 152);
+    if (lvl) { x.fillStyle = '#5aa64a'; rr(x, w - 92, 22, 70, 36, 18); x.fill(); x.fillStyle = '#fff'; x.font = '900 24px sans-serif'; x.fillText(lvl, w - 57, 41); }
     x.fillStyle = '#34a84a'; rr(x, 38, 178, w - 76, 56, 28); x.fill();
     x.fillStyle = '#7fe58a'; rr(x, 52, 190, 40, 30, 6); x.fill(); x.fillStyle = '#2e9e3c'; x.beginPath(); x.arc(72, 205, 8, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#fff'; x.font = '900 38px sans-serif'; x.textAlign = 'left'; x.fillText(String(price), 104, 207);
@@ -311,13 +313,26 @@ document.addEventListener('visibilitychange', () => { if (!audioCtx) return; if 
 
 // ---------- zemin ve dekor ----------
 function speckleTex(base, hueFn, n) { const t = canvasTex(256, 256, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { x.fillStyle = hueFn(); x.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 2 + Math.random() * 5); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-const grassTex = speckleTex('#6cc04a', () => `hsl(${104 + Math.random() * 14}, ${48 + Math.random() * 18}%, ${42 + Math.random() * 14}%)`, 1100); grassTex.repeat.set(40, 40);
+const grassTex = speckleTex('#6fc948', () => `hsl(${100 + Math.random() * 14}, ${52 + Math.random() * 18}%, ${44 + Math.random() * 14}%)`, 1100); grassTex.repeat.set(40, 40);
 const mudTex = speckleTex('#8a6a3a', () => `hsl(${28 + Math.random() * 8}, ${35 + Math.random() * 12}%, ${34 + Math.random() * 14}%)`, 800); mudTex.repeat.set(3, 2.4);
+const pastureTex = speckleTex('#8ec85a', () => Math.random() < 0.35 ? `hsl(${32 + Math.random() * 8}, 40%, ${48 + Math.random() * 12}%)` : `hsl(${96 + Math.random() * 12}, 50%, ${46 + Math.random() * 14}%)`, 900); pastureTex.repeat.set(3, 2.4);
 const sandTex = speckleTex('#c9a86a', () => `hsl(${38 + Math.random() * 8}, ${40 + Math.random() * 12}%, ${56 + Math.random() * 14}%)`, 800); sandTex.repeat.set(2.4, 2);
 const dirtTex = speckleTex('#d4a469', () => `hsl(${30 + Math.random() * 10}, ${40 + Math.random() * 15}%, ${52 + Math.random() * 16}%)`, 700);
 flat(160, 160, new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }), 0, 0, 0);
+const dashTex = canvasTex(128, 32, (x, w, h) => { x.fillStyle = '#f4f4f4'; rr(x, 16, 11, 64, 10, 5); x.fill(); }); dashTex.wrapS = THREE.RepeatWrapping;
+function asphalt(w, d, x, z) { flat(w, d, new THREE.MeshStandardMaterial({ color: 0x3d4247, roughness: 1 }), x, z, 0.013); const t = dashTex.clone(); t.repeat.set(w / 3, 1); t.needsUpdate = true; flat(w, 0.5, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }), x, z, 0.018); }
 function dirt(w, d, x, z) { const t = dirtTex.clone(); t.repeat.set(w / 3, d / 3); t.needsUpdate = true; return flat(w, d, new THREE.MeshStandardMaterial({ map: t, roughness: 1 }), x, z, 0.012); }
-dirt(13.2, 17, 13.5, 18); dirt(3.2, 65.5, 2.2, -6.25); dirt(14.2, 3.2, -2.9, 14.6); dirt(9, 3.2, 24.6, 14.6); dirt(14, 3.6, 30.6, 20.5);
+dirt(13.2, 17, 13.5, 18); dirt(3.2, 65.5, 2.2, -6.25); dirt(14.2, 3.2, -2.9, 14.6); dirt(9, 3.2, 24.6, 14.6); asphalt(14, 3.6, 30.6, 20.5);
+// güney kenarı: kaldırım + asfalt yol + geçen oyuncak arabalar (dekor)
+flat(60, 1.4, new THREE.MeshStandardMaterial({ color: 0xc9cdc6, roughness: 1 }), 7.3, 26.4, 0.013); asphalt(60, 4.4, 7.3, 29.3);
+const cars = [];
+function car(color, x, z, dir) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(g);
+  g.add(box(1.0, 0.5, 2.2, color, 0, 0.55, 0), box(0.9, 0.45, 1.1, color, 0, 1.0, -0.1), box(0.84, 0.3, 0.9, 0x9fd8f0, 0, 1.05, -0.1));
+  for (const [sx, sz] of [[-0.5, 0.7], [0.5, 0.7], [-0.5, -0.7], [0.5, -0.7]]) { const wm = cyl(0.26, 0.26, 0.2, 0x222222, sx, 0.26, sz, 10); wm.rotation.z = Math.PI / 2; g.add(wm); }
+  bakeStatic(g); cars.push({ g, dir, speed: rnd(4, 6) });
+}
+car(0x8e44ad, -10, 28.2, 1); car(0xf1c40f, 12, 28.2, 1); car(0xe74c3c, 22, 30.4, -1); car(0x2980b9, 0, 30.4, -1);
 function tree(x, z, s = 1) {
   const g = new THREE.Group(); g.add(cyl(0.2 * s, 0.28 * s, 1.3 * s, C.woodDark, 0, 0.65 * s, 0));
   g.add(sphere(1.2 * s, 0x3f9b3a, 0, 2.1 * s, 0), sphere(0.85 * s, 0x55b04d, 0.55 * s, 2.7 * s, 0.2 * s), sphere(0.75 * s, 0x4aa844, -0.55 * s, 2.6 * s, -0.3 * s), sphere(0.6 * s, 0x62bd57, 0.1 * s, 3.2 * s, -0.1 * s));
@@ -663,7 +678,7 @@ class Tractor extends Carrier {
 // ---------- oyun durumu ----------
 const state = {
   money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0, fieldC: false, barn2: false, cows2: 0, market: false, deliveries: 0, order: null, soldBy: {}, questIdx: 0,
-  capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, chickenLvl: 0, eggLvl: 0, eggPool: 0, playTime: 0, finished: false,
+  capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, chickenLvl: 0, eggLvl: 0, eggPool: 0, milkPool: 0, milkPool2: 0, playTime: 0, finished: false,
 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(state, s); } catch (e) { }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { } }
@@ -799,12 +814,12 @@ const fields = [new Field(-7, 7.5, 5, 6)];
 fenceLine(-10.4, 3.9, -10.4, 11.1); fenceLine(-10.4, 3.9, -3.6, 3.9);
 let fieldB = null;
 let fieldC = null; const FIELDC = { x: -8, z: -33 };
-let fieldCLock = flat(7.6, 7.6, new THREE.MeshBasicMaterial({ map: lockedTex('c'), transparent: true, depthWrite: false }), FIELDC.x, FIELDC.z, 0.03);
+let fieldCLock = flat(7.6, 7.6, new THREE.MeshBasicMaterial({ map: lockedTex('c'), transparent: true, depthWrite: false }), FIELDC.x, FIELDC.z, 0.03, CAM_YAW);
 function buildFieldC() { if (fieldC) return; if (fieldCLock) { scene.remove(fieldCLock); fieldCLock = null; } fieldC = new Field(FIELDC.x, FIELDC.z, 6, 6); fields.push(fieldC); appear(fieldC.g); fenceLine(-11.8, -36.8, -11.8, -29.2); fenceLine(-11.8, -36.8, -4.2, -36.8); fenceLine(-4.2, -36.8, -4.2, -29.2); }
 function buildFieldB() { if (fieldB) return; fieldB = new Field(-7, -5, 6, 6); fields.push(fieldB); appear(fieldB.g); fenceLine(-10.8, -8.8, -10.8, -1.2); fenceLine(-10.8, -8.8, -3.2, -8.8); fenceLine(-3.2, -8.8, -3.2, -1.2); }
 // ---------- market anlaşması: tır yükleme rampası (kuzeydoğu kapısı) ----------
 let truck = null; const DOCK = { x: 26.1, z: 20.5, far: 52 };
-let marketLock = flat(8, 4, new THREE.MeshBasicMaterial({ map: lockedTex('market'), transparent: true, depthWrite: false }), DOCK.x, DOCK.z + 0.4, 0.03);
+let marketLock = flat(8, 4, new THREE.MeshBasicMaterial({ map: lockedTex('market'), transparent: true, depthWrite: false }), DOCK.x, DOCK.z + 0.4, 0.03, CAM_YAW);
 const ORDER_BASE = { milk: 12, egg: 16, cheese: 8, flour: 8, cake: 5 };
 function newOrder() {
   const prods = ['milk']; if (state.coop) prods.push('egg'); if (state.factory) prods.push('cheese'); if (state.mill) prods.push('flour'); if (state.bakery) prods.push('cake');
@@ -819,7 +834,7 @@ function buildMarket() {
   const sign = new THREE.Group(); sign.position.set(DOCK.x - 5.2, 0, DOCK.z + 1.2); scene.add(sign);
   sign.add(cyl(0.08, 0.08, 2.6, 0x5d4037, 0, 1.3, 0), box(2.2, 0.9, 0.12, 0x1e62c9, 0, 2.7, 0), box(1.6, 0.14, 0.14, 0xffffff, 0, 2.85, 0.08), box(1.0, 0.14, 0.14, 0xffffff, 0, 2.55, 0.08)); bakeStatic(sign); appear(sign);
   const zone = new THREE.Vector3(DOCK.x, 0, DOCK.z + 2.6);
-  flat(2.8, 1.8, new THREE.MeshBasicMaterial({ map: sellZoneTex('YÜKLE'), transparent: true, depthWrite: false }), zone.x, zone.z, 0.03);
+  flat(2.8, 1.8, new THREE.MeshBasicMaterial({ map: sellZoneTex('YÜKLE'), transparent: true, depthWrite: false }), zone.x, zone.z, 0.03, CAM_YAW);
   const g = new THREE.Group(); scene.add(g);
   g.add(box(2.1, 1.9, 2.3, 0x1e62c9, 3.0, 1.6, 0), box(0.4, 0.8, 2.0, 0x9ad0f5, 3.95, 1.9, 0), box(2.0, 0.5, 2.3, 0x163f85, 3.0, 0.5, 0));
   g.add(box(5.6, 2.5, 2.4, 0xf4f4f4, -0.9, 1.95, 0), box(5.7, 0.4, 2.45, 0xe8402a, -0.9, 1.1, 0), box(5.4, 0.2, 2.2, 0x555555, -0.9, 0.6, 0));
@@ -852,7 +867,7 @@ function buildMarket() {
 // ---------- buğday tarlası ve un değirmeni (doğu) ----------
 let wheatField = null;
 const WHEAT_POS = { x: 26.1, z: 6 };
-let wheatLock = flat(6.4, 8.8, new THREE.MeshBasicMaterial({ map: lockedTex('w'), transparent: true, depthWrite: false }), WHEAT_POS.x, WHEAT_POS.z, 0.03);
+let wheatLock = flat(6.4, 8.8, new THREE.MeshBasicMaterial({ map: lockedTex('w'), transparent: true, depthWrite: false }), WHEAT_POS.x, WHEAT_POS.z, 0.03, CAM_YAW);
 function buildWheatField() {
   if (wheatField) return; if (wheatLock) { scene.remove(wheatLock); wheatLock = null; }
   wheatField = new Field(WHEAT_POS.x, WHEAT_POS.z, 6, 9, 'wheat', 0.8); fields.push(wheatField); appear(wheatField.g);
@@ -860,7 +875,7 @@ function buildWheatField() {
 }
 let mill = null;
 const millPos = new THREE.Vector3(26.1, 0, -6);
-let millLock = flat(7, 5, new THREE.MeshBasicMaterial({ map: lockedTex('m'), transparent: true, depthWrite: false }), millPos.x, millPos.z, 0.03);
+let millLock = flat(7, 5, new THREE.MeshBasicMaterial({ map: lockedTex('m'), transparent: true, depthWrite: false }), millPos.x, millPos.z, 0.03, CAM_YAW);
 function buildMill() {
   if (mill) return; if (millLock) { scene.remove(millLock); millLock = null; }
   const g = new THREE.Group(); g.position.copy(millPos); scene.add(g);
@@ -871,7 +886,7 @@ function buildMill() {
   const shelf = (x) => { const sh = new THREE.Group(); sh.position.set(x, 0, 0.6); g.add(sh); sh.add(box(1.3, 0.1, 1.2, C.wood, 0, 0.75, 0)); [[-0.55, -0.5], [0.55, 0.5], [0.55, -0.5], [-0.55, 0.5]].forEach(([a, b]) => sh.add(box(0.12, 0.75, 0.12, C.woodDark, a, 0.37, b))); return sh; };
   const inG = shelf(-3.2), outG = shelf(3.2);
   const inZone = new THREE.Vector3(millPos.x - 3.2, 0, millPos.z + 2.2), outZone = new THREE.Vector3(millPos.x + 3.2, 0, millPos.z + 2.2);
-  flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('UN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
+  flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('UN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03, CAM_YAW);
   bakeStatic(g); appear(g);
   mill = {
     g, hub, timer: 0, inZone, outZone, bar: makeBar(g, 5.0, 1.0, 2.0, 0xf6f0e2),
@@ -926,10 +941,12 @@ class Animal {
   produce() { this.cfg.shelf().receive(makeItem(this.cfg.product), this.g.localToWorld(this.spawn.clone()), 0.6); }
 }
 const pen = { cx: 11.9, cz: -3.5, w: 9, d: 7 };
-let trough = null, milkShelf = null, troughZone = null, milkZone = null;
+let trough = null, milkPool = null, troughZone = null;
 const cows = [];
 class Cow extends Animal {
-  constructor(area = pen, feeder = () => trough, shelf = () => milkShelf) { super(area, { feeder, shelf, eatTime: UP.cowEat, product: 'milk', speed: 1.1, sound: sfx.moo }); }
+  constructor(area = pen, feeder = () => trough, pool = () => milkPool) { super(area, { feeder, pool, eatTime: UP.cowEat, product: 'milk', speed: 1.1, sound: sfx.moo }); }
+  canProduce() { const pl = this.cfg.pool(); return !!pl && pl.count < POOL_CAP; }
+  produce() { this.cfg.pool().layFrom(this.g.localToWorld(this.spawn.clone()), 1); }
   build(g) {
     g.add(box(1.3, 0.8, 0.8, 0xf7f7f7, 0, 0.85, 0));
     [[0.3, 0.45, 0.26], [-0.35, 0.3, -0.26], [0.1, 0.5, -0.26]].forEach(([x, s, z]) => g.add(box(s, 0.3, 0.32, 0x333333, x, 1.0, z)));
@@ -947,10 +964,10 @@ class Cow extends Animal {
   animEat() { this.g.rotation.z = Math.sin(this.progress * 40) * 0.03; this.tail.rotation.x = Math.sin(this.progress * 60) * 0.6; }
   animDone() { this.g.rotation.z = 0; }
 }
-let barnLock = flat(pen.w + 1, pen.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn'), transparent: true, depthWrite: false }), pen.cx, pen.cz, 0.03);
+let barnLock = flat(pen.w + 1, pen.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn'), transparent: true, depthWrite: false }), pen.cx, pen.cz, 0.03, CAM_YAW);
 // Ahır kurulumu iki ağıl için ortak: çit, yemlik (YEM alanı), süt rafı
-function makePen(P) {
-  flat(P.w, P.d, new THREE.MeshStandardMaterial({ map: mudTex, roughness: 1 }), P.cx, P.cz, 0.016);
+function makePen(P, key) {
+  flat(P.w, P.d, new THREE.MeshStandardMaterial({ map: pastureTex, roughness: 1 }), P.cx, P.cz, 0.016);
   fenceLine(P.cx - P.w / 2, P.cz - P.d / 2, P.cx + P.w / 2, P.cz - P.d / 2);
   fenceLine(P.cx + P.w / 2, P.cz - P.d / 2, P.cx + P.w / 2, P.cz + P.d / 2);
   fenceLine(P.cx - P.w / 2, P.cz + P.d / 2, P.cx - P.w / 2, P.cz + P.d / 2 - 2.0);
@@ -960,78 +977,87 @@ function makePen(P) {
   troughG.add(box(1.0, 0.5, 2.6, C.wood, 0, 0.3, 0)); troughG.add(box(0.8, 0.1, 2.4, 0x5a3a1a, 0, 0.56, 0));
   const trough = new Store(troughG, { cols: 1, rows: 4, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.62, 0), max: 16, type: 'corn', rotY: Math.PI / 2 }); bakeStatic(troughG); appear(troughG);
   const troughZone = new THREE.Vector3(P.cx - P.w / 2 - 1.2, 0, P.cz);
-  flat(2.2, 2.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), troughZone.x, troughZone.z, 0.03);
-  const shelfG = new THREE.Group(); shelfG.position.set(P.cx - P.w / 2 + 1.1, 0, P.cz + P.d / 2 + 1.0); scene.add(shelfG);
-  shelfG.add(box(2.4, 0.1, 1.0, C.wood, 0, 0.75, 0)); [[-1.1, -0.4], [1.1, -0.4], [-1.1, 0.4], [1.1, 0.4]].forEach(([x, z]) => shelfG.add(box(0.12, 0.75, 0.12, C.woodDark, x, 0.37, z)));
-  const milkShelf = new Store(shelfG, { cols: 5, rows: 2, dx: 0.45, dz: 0.45, dy: 0.5, origin: new THREE.Vector3(0, 0.8, 0), max: 20, type: 'milk' }); bakeStatic(shelfG); appear(shelfG, 0.1);
-  const milkZone = new THREE.Vector3(shelfG.position.x, 0, shelfG.position.z + 1.2);
-  blocks.push(P); return { trough, troughZone, milkShelf, milkZone };
+  flat(2.2, 2.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), troughZone.x, troughZone.z, 0.03, CAM_YAW);
+  // süt havuzu: inekler şişeleri ağılın içine bırakır; oyuncu güneybatı kapısından girip toplar
+  const pool = new ProductPool(P, 'milk', key, { sp: 0.45, dy: 0.42, margin: 1.1 });
+  const L = P.cx - P.w / 2, R = P.cx + P.w / 2, T = P.cz - P.d / 2, B = P.cz + P.d / 2;
+  flat(2.2, 1.5, new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 1 }), L + 1.3, B + 0.1, 0.02);
+  blocks.push({ cx: P.cx, cz: T, w: P.w, d: 0.2 }, { cx: R, cz: P.cz, w: 0.2, d: P.d }, { cx: L, cz: P.cz, w: 0.2, d: P.d }, { cx: (L + 2.6 + R) / 2, cz: B, w: R - L - 2.6, d: 0.2 });
+  return { trough, troughZone, pool };
 }
 function buildBarn() {
   if (trough) return;
   if (barnLock) { scene.remove(barnLock); barnLock = null; }
-  const r = makePen(pen); trough = r.trough; troughZone = r.troughZone; milkShelf = r.milkShelf; milkZone = r.milkZone;
+  const r = makePen(pen, 'milkPool'); trough = r.trough; troughZone = r.troughZone; milkPool = r.pool;
   while (cows.length < Math.max(2, state.cows)) cows.push(new Cow()); state.cows = cows.length;
 }
 // İkinci ahır (güney)
 const pen2 = { cx: 12.9, cz: -33.5, w: 9, d: 7 };
-let trough2 = null, milkShelf2 = null, troughZone2 = null, milkZone2 = null; const cows2 = [];
-let barn2Lock = flat(pen2.w + 1, pen2.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn2'), transparent: true, depthWrite: false }), pen2.cx, pen2.cz, 0.03);
+let trough2 = null, milkPool2 = null, troughZone2 = null; const cows2 = [];
+let barn2Lock = flat(pen2.w + 1, pen2.d + 1, new THREE.MeshBasicMaterial({ map: lockedTex('barn2'), transparent: true, depthWrite: false }), pen2.cx, pen2.cz, 0.03, CAM_YAW);
 function buildBarn2() {
   if (trough2) return;
   if (barn2Lock) { scene.remove(barn2Lock); barn2Lock = null; }
-  const r = makePen(pen2); trough2 = r.trough; troughZone2 = r.troughZone; milkShelf2 = r.milkShelf; milkZone2 = r.milkZone;
-  while (cows2.length < Math.max(2, state.cows2)) cows2.push(new Cow(pen2, () => trough2, () => milkShelf2)); state.cows2 = cows2.length;
+  const r = makePen(pen2, 'milkPool2'); trough2 = r.trough; troughZone2 = r.troughZone; milkPool2 = r.pool;
+  while (cows2.length < Math.max(2, state.cows2)) cows2.push(new Cow(pen2, () => trough2, () => milkPool2)); state.cows2 = cows2.length;
 }
-function syncCows() { while (cows.length < state.cows) cows.push(new Cow()); if (trough2) while (cows2.length < state.cows2) cows2.push(new Cow(pen2, () => trough2, () => milkShelf2)); }
+function syncCows() { while (cows.length < state.cows) cows.push(new Cow()); if (trough2) while (cows2.length < state.cows2) cows2.push(new Cow(pen2, () => trough2, () => milkPool2)); }
 
 // ---------- tavuk kümesi (kilitli başlar) ----------
 const coop = { cx: -11, cz: 22, w: 7, d: 5.5 };
 let coopFeeder = null, eggPool = null, coopZone = null;
-const EGG_POOL_CAP = 5000, POOL_SP = 0.36;
-// ---------- yumurta havuzu: kümes zemini yumurtayla dolar. Tek InstancedMesh; matrisler yalnızca değişince yazılır, kare başına iş yok ----------
-class EggPool {
-  constructor(A) {
-    const L = A.cx - A.w / 2, T = A.cz - A.d / 2, B = A.cz + A.d / 2;
-    const cols = Math.floor((A.w - 1.0) / POOL_SP), rows = Math.floor((A.d - 1.0) / POOL_SP), x0 = A.cx - (cols - 1) / 2 * POOL_SP, z0 = A.cz - (rows - 1) / 2 * POOL_SP;
-    this.slots = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = x0 + c * POOL_SP, z = z0 + r * POOL_SP; if (x < L + 2.7 && z > B - 2.5) continue; this.slots.push({ i: this.slots.length, x: x + rnd(-0.05, 0.05), z: z + rnd(-0.05, 0.05), rot: rnd(0, 6.28), on: false }); }
-    this.N = this.slots.length; this.im = new THREE.InstancedMesh(geo.egg, mat(0xfff1dc), this.N); this.im.castShadow = true; this.im.frustumCulled = false; scene.add(this.im);
+const POOL_CAP = 5000;
+// ---------- ürün havuzu: ağıl/kümes zemininde katmanlı ürün yığını. Tek InstancedMesh; matrisler yalnızca değişince yazılır ----------
+function poolGeo(type) {
+  return cached('poolgeo' + type, () => {
+    if (type === 'egg') { const g = geo.egg.clone(); g.scale(1.25, 1.55, 1.25); g.translate(0, 0.23, 0); return g; }
+    const parts = [[geo.milk, 0xf7f7f7, 0.21], [geo.milkCap, 0x3b82f6, 0.46]].map(([ge, hex, y]) => { const c = new THREE.Color(hex), g = ge.toNonIndexed(); g.translate(0, y, 0); const n = g.attributes.position.count, col = new Float32Array(n * 3); for (let k = 0; k < n; k++) { col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; });
+    return mergeGeometries(parts, false);
+  });
+}
+class ProductPool {
+  constructor(A, type, key, { sp = 0.4, dy = 0.34, layers = 3, margin = 1.0, exclude = null, labelPos = null } = {}) {
+    this.type = type; this.key = key; this.slots = [];
+    for (let L = 0; L < layers; L++) {
+      const cols = Math.floor((A.w - 2 * margin) / sp) - L, rows = Math.floor((A.d - 2 * margin) / sp) - L; if (cols < 2 || rows < 2) break;
+      const x0 = A.cx - (cols - 1) / 2 * sp, z0 = A.cz - (rows - 1) / 2 * sp;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = x0 + c * sp, z = z0 + r * sp; if (exclude && exclude(x, z)) continue; this.slots.push({ i: this.slots.length, x: x + rnd(-0.04, 0.04), z: z + rnd(-0.04, 0.04), y: L * dy, layer: L, rot: rnd(0, 6.28), on: false }); }
+    }
+    this.N = this.slots.length; this.im = new THREE.InstancedMesh(poolGeo(type), type === 'egg' ? mat(0xfff1dc) : bakedMat, this.N); this.im.castShadow = true; this.im.frustumCulled = false; scene.add(this.im);
     for (const sl of this.slots) this.setSlot(sl, false);
-    // havuz ortadan dışa doğru dolar (pop sondan alır: en yakın slot en sonda)
-    const d2 = (sl) => (sl.x - A.cx) ** 2 + (sl.z - A.cz) ** 2; this.empty = this.slots.slice().sort((a, b) => d2(b) - d2(a));
+    // alt katman ve orta önce dolar (pop sondan alır)
+    const d2 = (sl) => (sl.x - A.cx) ** 2 + (sl.z - A.cz) ** 2; this.empty = this.slots.slice().sort((a, b) => (b.layer - a.layer) || (d2(b) - d2(a)));
     this.visible = 0; this.refill = []; this.dirty = true; this.zone = new THREE.Vector3(A.cx, 0, A.cz);
-    this.label = new CountLabel(scene, 'egg', new THREE.Vector3(L + 1.4, 2.5, B - 1.3));
+    this.label = new CountLabel(scene, type, labelPos || new THREE.Vector3(A.cx, 2.6, A.cz - A.d / 2 + 0.8));
     this.fill(); this.flush();
   }
-  get count() { return state.eggPool; }
-  get type() { return 'egg'; }
-  setSlot(sl, on) { sl.on = on; const sc = on ? 1 : 0.0001; _e.set(0, sl.rot, 0); _q.setFromEuler(_e); _s.set(sc, sc * 1.25, sc); _m.compose(tmpV.set(sl.x, on ? 0.17 : -1, sl.z), _q, _s); this.im.setMatrixAt(sl.i, _m); this.dirty = true; }
-  fill() { while (this.visible < state.eggPool && this.empty.length) { this.setSlot(this.empty.pop(), true); this.visible++; } }
+  get count() { return state[this.key]; }
+  setSlot(sl, on) { sl.on = on; const sc = on ? 1 : 0.0001; _e.set(0, sl.rot, 0); _q.setFromEuler(_e); _s.set(sc, sc, sc); _m.compose(tmpV.set(sl.x, on ? sl.y : -1, sl.z), _q, _s); this.im.setMatrixAt(sl.i, _m); this.dirty = true; }
+  fill() { while (this.visible < state[this.key] && this.empty.length) { this.setSlot(this.empty.pop(), true); this.visible++; } }
   flush() { if (this.dirty) { this.im.instanceMatrix.needsUpdate = true; this.dirty = false; } }
-  add(n) { state.eggPool = Math.min(EGG_POOL_CAP, state.eggPool + n); this.fill(); }
-  // tavuk yumurtayı havuza bırakır: bir yumurta uçar, varınca n tanesi belirir (verim yükseltmesi)
+  add(n) { state[this.key] = Math.min(POOL_CAP, state[this.key] + n); this.fill(); }
+  // hayvan ürünü havuza bırakır: bir tanesi uçar, varınca n tanesi belirir
   layFrom(from, n) {
     const sl = this.empty.length ? this.empty[this.empty.length - 1] : this.slots[Math.floor(Math.random() * this.N)];
-    const m = makeItem('egg'); fly(m, from, () => tmpV2.set(sl.x, 0.17, sl.z), 0.5, (x) => { scene.remove(x); this.add(n); if (n > 1) burst(x.position, 0xfff1dc, 3, 2); }, 1.2);
+    const m = makeItem(this.type); fly(m, from, () => tmpV2.set(sl.x, sl.y + 0.1, sl.z), 0.5, (x) => { scene.remove(x); this.add(n); if (n > 1) burst(x.position, 0xfff1dc, 3, 2); }, 1.2);
   }
-  nearest(pos, r) { let best = null, bd = r * r; for (const sl of this.slots) if (sl.on) { const dx = sl.x - pos.x, dz = sl.z - pos.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = sl; } } return best; }
-  // en yakın yumurtayı alır, yerine bir ürün mesh'i döndürür (sırta uçurmak için); havuzda fazlası varsa boşalan yer kısa süre sonra dolar
+  nearest(pos, r) { let best = null, bd = r * r; for (const sl of this.slots) if (sl.on) { const dx = sl.x - pos.x, dz = sl.z - pos.z, d = dx * dx + dz * dz - sl.layer * 0.4; if (d < bd) { bd = d; best = sl; } } return best; }
+  // en yakın (üst katman öncelikli) ürünü alır ve sırta uçurulacak mesh'i döndürür; havuzda fazlası varsa yer kısa sürede dolar
   take(near, r = Infinity) {
     const sl = this.nearest(near || this.zone, r); if (!sl) return null;
-    this.setSlot(sl, false); this.visible--; state.eggPool--; this.refill.push({ sl, t: 0.45 });
-    const m = makeItem('egg'); scene.add(m); m.position.set(sl.x, 0.17, sl.z); return m;
+    this.setSlot(sl, false); this.visible--; state[this.key]--; this.refill.push({ sl, t: 0.45 });
+    const m = makeItem(this.type); scene.add(m); m.position.set(sl.x, sl.y + 0.1, sl.z); return m;
   }
   update(dt) {
-    if (this.refill.length) { for (let i = this.refill.length - 1; i >= 0; i--) { const q = this.refill[i]; q.t -= dt; if (q.t <= 0) { this.empty.push(q.sl); this.refill.splice(i, 1); } } }
-    if (this.visible < state.eggPool && this.empty.length) this.fill();
-    this.flush(); this.label.set(state.eggPool, state.eggPool > 0);
+    if (this.refill.length) { for (let k = this.refill.length - 1; k >= 0; k--) { const q = this.refill[k]; q.t -= dt; if (q.t <= 0) { this.empty.push(q.sl); this.refill.splice(k, 1); } } }
+    if (this.visible < state[this.key] && this.empty.length) this.fill();
+    this.flush(); this.label.set(state[this.key], state[this.key] > 0);
   }
 }
 const chickens = [];
 class Chicken extends Animal {
   constructor() { super(coop, { feeder: () => coopFeeder, eatTime: UP.chickenEat, product: 'egg', speed: 1.7, sound: sfx.cluck }); }
-  canProduce() { return !!eggPool && state.eggPool < EGG_POOL_CAP; }
+  canProduce() { return !!eggPool && state.eggPool < POOL_CAP; }
   produce() { eggPool.layFrom(this.g.localToWorld(this.spawn.clone()), UP.eggYield()); }
   build(g) {
     const body = sphere(0.32, 0xfafafa, 0, 0.5, 0); body.scale.set(1.15, 0.95, 1); g.add(body);
@@ -1051,7 +1077,7 @@ class Chicken extends Animal {
   animEat() { this.head.position.y = 0.82 - Math.abs(Math.sin(this.progress * 28)) * 0.18; }
   animDone() { this.head.position.y = 0.82; }
 }
-let coopLock = flat(coop.w + 0.8, coop.d + 0.8, new THREE.MeshBasicMaterial({ map: lockedTex('coop'), transparent: true, depthWrite: false }), coop.cx, coop.cz, 0.03);
+let coopLock = flat(coop.w + 0.8, coop.d + 0.8, new THREE.MeshBasicMaterial({ map: lockedTex('coop'), transparent: true, depthWrite: false }), coop.cx, coop.cz, 0.03, CAM_YAW);
 function buildCoop() {
   if (coopFeeder) return;
   if (coopLock) { scene.remove(coopLock); coopLock = null; }
@@ -1067,8 +1093,8 @@ function buildCoop() {
   feederG.add(box(2.6, 0.4, 0.9, C.wood, 0, 0.25, 0)); feederG.add(box(2.4, 0.1, 0.7, 0x5a3a1a, 0, 0.46, 0));
   coopFeeder = new Store(feederG, { cols: 4, rows: 1, dx: 0.6, dz: 0.6, dy: 0.27, origin: new THREE.Vector3(0, 0.52, 0), max: 12, type: 'corn' }); appear(feederG, 0.1);
   coopZone = new THREE.Vector3(coop.cx, 0, T - 1.2);
-  flat(2.8, 2.2, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), coopZone.x, coopZone.z, 0.03);
-  eggPool = new EggPool(coop);
+  flat(2.8, 2.2, new THREE.MeshBasicMaterial({ map: sellZoneTex('YEM'), transparent: true, depthWrite: false }), coopZone.x, coopZone.z, 0.03, CAM_YAW);
+  eggPool = new ProductPool(coop, 'egg', 'eggPool', { sp: 0.42, dy: 0.34, exclude: (x, z) => x < L + 2.7 && z > B - 2.5, labelPos: new THREE.Vector3(L + 1.4, 2.5, B - 1.3) });
   // çitler engel, içerisi serbest: oyuncu doğu kapısından girip yumurta toplar
   blocks.push({ cx: coop.cx, cz: T, w: coop.w, d: 0.2 }, { cx: coop.cx, cz: B, w: coop.w, d: 0.2 }, { cx: L, cz: coop.cz, w: 0.2, d: coop.d },
     { cx: R, cz: (T + coop.cz - 1.4) / 2, w: 0.2, d: coop.cz - 1.4 - T }, { cx: R, cz: (B + coop.cz + 1.4) / 2, w: 0.2, d: B - coop.cz - 1.4 });
@@ -1095,9 +1121,9 @@ const stallStores = {
 };
 const SELL_ORDER = ['cake', 'cheese', 'flour', 'egg', 'milk', 'wheat', 'corn'];
 const stallZone = new THREE.Vector3(11, 0, 13.6);
-flat(6.8, 2.4, new THREE.MeshBasicMaterial({ map: sellZoneTex('SAT'), transparent: true, depthWrite: false }), stallZone.x, stallZone.z, 0.03);
+flat(6.8, 2.4, new THREE.MeshBasicMaterial({ map: sellZoneTex('SAT'), transparent: true, depthWrite: false }), stallZone.x, stallZone.z, 0.03, CAM_YAW);
 const cashG = new THREE.Group(); cashG.position.set(16.2, 0, 14.2); scene.add(cashG);
-flat(2.4, 2.4, new THREE.MeshBasicMaterial({ map: cashPadTex(), transparent: true, depthWrite: false }), cashG.position.x, cashG.position.z, 0.03);
+flat(2.4, 2.4, new THREE.MeshBasicMaterial({ map: cashPadTex(), transparent: true, depthWrite: false }), cashG.position.x, cashG.position.z, 0.03, CAM_YAW);
 const cashPile = new Store(cashG, { cols: 3, rows: 2, dx: 0.7, dz: 0.4, dy: 0.17, origin: new THREE.Vector3(0, 0.02, 0.1), max: 90, type: 'cash', alt: true });
 const cashZone = cashG.position;
 // Para tezgâhtan yığına uçar; yığın dolunca üstteki desteye değer eklenir ki para asla kaybolmasın.
@@ -1109,7 +1135,7 @@ function payCash(v) {
 // ---------- peynir fabrikası ----------
 let factory = null;
 const factoryPos = new THREE.Vector3(9.4, 0, -14.5);
-let factoryLock = flat(7, 5, new THREE.MeshBasicMaterial({ map: lockedTex('f'), transparent: true, depthWrite: false }), factoryPos.x, factoryPos.z, 0.03);
+let factoryLock = flat(7, 5, new THREE.MeshBasicMaterial({ map: lockedTex('f'), transparent: true, depthWrite: false }), factoryPos.x, factoryPos.z, 0.03, CAM_YAW);
 function buildFactory() {
   if (factory) return; if (factoryLock) { scene.remove(factoryLock); factoryLock = null; }
   const g = new THREE.Group(); g.position.copy(factoryPos); scene.add(g);
@@ -1119,7 +1145,7 @@ function buildFactory() {
   const inG = shelf(-3.2), outG = shelf(3.2);
   const smoke = []; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), new THREE.MeshBasicMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.6 })); s.position.set(1.4, 4.2 + i * 0.6, -0.8); g.add(s); smoke.push({ s, t: i * 0.5 }); }
   const inZone = new THREE.Vector3(factoryPos.x - 3.2, 0, factoryPos.z + 2.2), outZone = new THREE.Vector3(factoryPos.x + 3.2, 0, factoryPos.z + 2.2);
-  flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('SÜT'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
+  flat(1.8, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('SÜT'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03, CAM_YAW);
   bakeStatic(g); appear(g);
   factory = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.4, 1.2, 2.0),
@@ -1142,7 +1168,7 @@ function buildFactory() {
 // ---------- fırın (2 yumurta + 1 peynir -> kek) ----------
 let bakery = null;
 const bakeryPos = new THREE.Vector3(-4, 0, -20.5);
-let bakeryLock = flat(7.5, 5, new THREE.MeshBasicMaterial({ map: lockedTex('bk'), transparent: true, depthWrite: false }), bakeryPos.x, bakeryPos.z, 0.03);
+let bakeryLock = flat(7.5, 5, new THREE.MeshBasicMaterial({ map: lockedTex('bk'), transparent: true, depthWrite: false }), bakeryPos.x, bakeryPos.z, 0.03, CAM_YAW);
 function buildBakery() {
   if (bakery) return; if (bakeryLock) { scene.remove(bakeryLock); bakeryLock = null; }
   const g = new THREE.Group(); g.position.copy(bakeryPos); scene.add(g);
@@ -1154,7 +1180,7 @@ function buildBakery() {
   const inG = shelf(-3.4, 2.0), outG = shelf(3.0, 1.3);
   const smoke = []; for (let i = 0; i < 4; i++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.6 })); sm.position.set(-1.5, 4.0 + i * 0.6, -0.7); g.add(sm); smoke.push({ s: sm, t: i * 0.5 }); }
   const inZone = new THREE.Vector3(bakeryPos.x - 3.4, 0, bakeryPos.z + 2.8), outZone = new THREE.Vector3(bakeryPos.x + 3.0, 0, bakeryPos.z + 2.8);
-  flat(2.4, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('FIRIN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03);
+  flat(2.4, 1.6, new THREE.MeshBasicMaterial({ map: sellZoneTex('FIRIN'), transparent: true, depthWrite: false }), inZone.x, inZone.z, 0.03, CAM_YAW);
   bakeStatic(g); appear(g);
   bakery = {
     g, timer: 0, smoke, inZone, outZone, bar: makeBar(g, 4.3, 1.2, 2.0, 0xf48fb1),
@@ -1180,7 +1206,7 @@ function buildBakery() {
 // ---------- müşteriler ----------
 const EMOJI = { corn: '🌽', milk: '🥛', cheese: '🧀', egg: '🥚', cake: '🍰', wheat: '🌾', flour: '🥣' };
 const QUEUE = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new THREE.Vector3(11 + (i % 2 ? 0.35 : -0.35), 0, 18.3 + i * 1.15));
-const SPAWN = new THREE.Vector3(11.4, 0, 29), EXIT = new THREE.Vector3(20.1, 0, 28.5);
+const SPAWN = new THREE.Vector3(11.4, 0, 26.6), EXIT = new THREE.Vector3(20.1, 0, 26.4);
 const customers = []; let spawnT = 1;
 const stallStock = () => SELL_ORDER.reduce((n, k) => n + stallStores[k].count, 0);
 const shirts = [0x3498db, 0x9b59b6, 0x1abc9c, 0xe67e22, 0x34495e, 0xf1c40f, 0x2ecc71];
@@ -1231,9 +1257,9 @@ const pads = [];
 class Pad {
   constructor({ x, z, icon, title, price, onBuy, visible = () => true, lvl = null }) {
     Object.assign(this, { icon, title, priceFn: price, onBuy, visibleFn: visible, lvlFn: lvl });
-    this.g = new THREE.Group(); this.g.position.set(x, 0, z); scene.add(this.g);
+    this.g = new THREE.Group(); this.g.position.set(x, 0, z); this.g.rotation.y = CAM_YAW; scene.add(this.g);
     this.panel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: padTex(icon, title, this.price(), this.lvlText()), transparent: true, depthWrite: false })); this.panel.rotation.x = -Math.PI / 2; this.panel.position.y = 0.04; this.g.add(this.panel);
-    this.fill = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ color: 0x4caf50, transparent: true, opacity: 0.55, depthWrite: false })); this.fill.rotation.x = -Math.PI / 2; this.fill.position.y = 0.05; this.fill.scale.y = 0.001; this.g.add(this.fill);
+    this.fill = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.7, depthWrite: false })); this.fill.rotation.x = -Math.PI / 2; this.fill.position.y = 0.05; this.fill.scale.y = 0.001; this.g.add(this.fill);
     this.paid = 0; this.dropT = 0; pads.push(this);
   }
   price() { return this.priceFn(); }
@@ -1273,7 +1299,7 @@ new Pad({ x: 20.1, z: 6.3, icon: '🥛', title: 'Süt Hızı', lvl: () => state.
 new Pad({ x: 7.4, z: 5, icon: '🧑‍🌾', title: 'Taşıyıcı', price: () => state.carrier ? 'MAX' : 250, onBuy: () => { state.carrier = true; syncWorkers(); }, visible: () => state.barn });
 new Pad({ x: 1.4, z: 5, icon: '🚚', title: 'Taşıyıcı Hızı', lvl: () => state.carrierLvl, price: () => state.carrierLvl >= 3 ? 'MAX' : lvlPrice(200, 1.8, state.carrierLvl), onBuy: () => { state.carrierLvl++; applyUpgrades(); }, visible: () => state.carrier });
 // --- tarla ---
-let fieldBLock = flat(7.6, 7.6, new THREE.MeshBasicMaterial({ map: lockedTex('b'), transparent: true, depthWrite: false }), -7, -10, 0.03);
+let fieldBLock = flat(7.6, 7.6, new THREE.MeshBasicMaterial({ map: lockedTex('b'), transparent: true, depthWrite: false }), -7, -10, 0.03, CAM_YAW);
 new Pad({ x: -7, z: -5, icon: '🌽', title: 'Yeni Tarla', price: () => state.fieldB ? 'MAX' : 220, onBuy: () => { state.fieldB = true; buildFieldB(); if (fieldBLock) { scene.remove(fieldBLock); fieldBLock = null; } }, visible: () => state.earned > 120 });
 // --- fabrika ---
 new Pad({ x: factoryPos.x, z: factoryPos.z, icon: '🧀', title: 'Peynir Fabrikası', price: () => state.factory ? 'MAX' : 500, onBuy: () => { state.factory = true; buildFactory(); }, visible: () => state.barn && state.earned > 350 });
@@ -1396,8 +1422,8 @@ function updateFarmer(farmer, dt) {
 // Taşıyıcının toplayabileceği kaynaklar: süt rafı, peynir çıkışı, yumurta rafı.
 function carrierSources() {
   const s = [];
-  if (milkShelf) s.push({ job: 'milk', zone: milkZone, store: milkShelf });
-  if (milkShelf2) s.push({ job: 'milk2', zone: milkZone2, store: milkShelf2 });
+  if (milkPool) s.push({ job: 'milk', zone: milkPool.zone, store: milkPool });
+  if (milkPool2) s.push({ job: 'milk2', zone: milkPool2.zone, store: milkPool2 });
   if (factory) s.push({ job: 'cheese', zone: factory.outZone, store: factory.output });
   if (eggPool) s.push({ job: 'egg', zone: eggPool.zone, store: eggPool });
   if (bakery) s.push({ job: 'cake', zone: bakery.outZone, store: bakery.output });
@@ -1409,7 +1435,7 @@ function updateCarrier(dt) {
   if (a.st === 'pick') {
     const src = srcs.find(s => s.job === a.job) || srcs[0];
     if (carrier.goTo(src.zone, dt, 0.6)) {
-      if (src.store.count > 0 && !carrier.full() && a.t <= 0) { const m = src.store.take(carrier.pos); if (m) { carrier.reserve(m.userData.type); fly(m, m.position.clone(), () => carrier.stackTopWorld(), 0.25, (x) => carrier.addItem(x), 0.9); } a.t = src.store === eggPool ? 0.05 : 0.1; }
+      if (src.store.count > 0 && !carrier.full() && a.t <= 0) { const m = src.store.take(carrier.pos); if (m) { carrier.reserve(m.userData.type); fly(m, m.position.clone(), () => carrier.stackTopWorld(), 0.25, (x) => carrier.addItem(x), 0.9); } a.t = src.store instanceof ProductPool ? 0.05 : 0.1; }
       else if (carrier.count() > 0 && (carrier.full() || src.store.count === 0)) a.st = 'drop';
       else if (carrier.count() === 0 && src.store.count === 0) { const alt = srcs.find(s => s.store.count > 0); if (alt) a.job = alt.job; else carrier.moveDir({ x: 0, z: 0 }, dt); }
       else carrier.moveDir({ x: 0, z: 0 }, dt);
@@ -1599,9 +1625,10 @@ function interact(dt) {
   if (trough2 && p.distanceTo(troughZone2) < dropR && a.count('corn') > 0 && trough2.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); trough2.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
   if (truck && truck.st === 'loading' && state.order && p.distanceTo(truck.zone) < dropR && a.count(state.order.type) > 0 && truck.wants(state.order.type) && act.dropT <= 0) { const m = a.takeItem(state.order.type); truck.load(m); act.dropT = 0.07; }
   if (coopFeeder && p.distanceTo(coopZone) < dropR && a.count('corn') > 0 && coopFeeder.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); coopFeeder.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
-  if (!mounted && milkShelf && p.distanceTo(milkZone) < 1.6 && milkShelf.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf, a);
-  if (!mounted && milkShelf2 && p.distanceTo(milkZone2) < 1.6 && milkShelf2.count > 0 && !a.full() && act.takeT <= 0) pickFrom(milkShelf2, a);
-  if (!mounted && eggPool && state.eggPool > 0 && !a.full() && act.takeT <= 0) { const m = eggPool.take(p, 1.3); if (m) { a.reserve('egg'); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.22, (x) => a.addItem(x), 0.9); act.takeT = 0.04; if (Math.random() < 0.3) sfx.harvest(); } }
+  if (!mounted && !a.full() && act.takeT <= 0) for (const pool of [eggPool, milkPool, milkPool2]) { // havuzdan süpürme: yakındaki ürünler sırta uçar
+    if (!pool || pool.count <= 0) continue; const m = pool.take(p, 1.3); if (!m) continue;
+    a.reserve(pool.type); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.22, (x) => a.addItem(x), 0.9); act.takeT = 0.04; if (Math.random() < 0.3) sfx.harvest(); break;
+  }
   if (factory && !mounted) {
     if (p.distanceTo(factory.inZone) < 1.6 && a.count('milk') > 0 && factory.input.canAccept() && act.dropT <= 0) { const m = a.takeItem('milk'); factory.input.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
     if (p.distanceTo(factory.outZone) < 1.6 && factory.output.count > 0 && !a.full() && act.takeT <= 0) pickFrom(factory.output, a);
@@ -1645,8 +1672,8 @@ function guidance() {
   else if (bakery && bakery.output.count > 0) { target = bakery.outZone; hint = 'Kekler hazır, fırından al!'; }
   else if (mill && mill.output.count > 0) { target = mill.outZone; hint = 'Un hazır, değirmenden al!'; }
   else if (factory && factory.output.count > 0) { target = factory.outZone; hint = 'Peynirler hazır, fabrikadan al!'; }
-  else if (milkShelf && milkShelf.count > 0) { target = milkZone; hint = 'Sütler hazır! Raftan topla.'; }
-  else if (milkShelf2 && milkShelf2.count > 0) { target = milkZone2; hint = 'Güney ahırında süt hazır!'; }
+  else if (milkPool && milkPool.count > 0) { target = milkPool.zone; hint = 'Ahırda süt birikti! Kapıdan girip topla.'; }
+  else if (milkPool2 && milkPool2.count > 0) { target = milkPool2.zone; hint = 'Güney ahırında süt birikti!'; }
   else if (eggPool && state.eggPool > 0) { target = eggPool.zone; hint = 'Kümeste yumurta var! İçinden yürüyerek topla.'; }
   else if (cashPile.count > 0) { target = cashZone; hint = 'Parayı topla!'; }
   else {
@@ -1674,7 +1701,7 @@ if (state.mill) buildMill();
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 document.getElementById('loading').remove();
-window.__game = { version: GAME_VERSION, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkShelf() { return milkShelf; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkShelf2() { return milkShelf2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { version: GAME_VERSION, camYaw: CAM_YAW, get cars() { return cars; }, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkPool() { return milkPool; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkPool2() { return milkPool2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 const LIM = { xMin: -15.3, xMax: 29.9, zMin: -39.3, zMax: 24.8 };
@@ -1714,7 +1741,9 @@ function tick(dt) {
   let dx = input.x, dz = input.z;
   if (keys.KeyW || keys.ArrowUp) dz -= 1; if (keys.KeyS || keys.ArrowDown) dz += 1; if (keys.KeyA || keys.ArrowLeft) dx -= 1; if (keys.KeyD || keys.ArrowRight) dx += 1;
   const l = Math.hypot(dx, dz); if (l > 1) { dx /= l; dz /= l; }
-  const a = actor(); a.moveDir({ x: dx, z: dz }, dt);
+  // joystick ekrana göre çalışır: kamera eğik olduğu için yönü kamera açısıyla dünyaya çevir
+  const wx = Math.cos(CAM_YAW) * dx + Math.sin(CAM_YAW) * dz, wz = -Math.sin(CAM_YAW) * dx + Math.cos(CAM_YAW) * dz;
+  const a = actor(); a.moveDir({ x: wx, z: wz }, dt);
   a.pos.x = THREE.MathUtils.clamp(a.pos.x, LIM.xMin, LIM.xMax); a.pos.z = THREE.MathUtils.clamp(a.pos.z, LIM.zMin, LIM.zMax);
   for (const b of blocks) {
     const px = a.pos.x, pz = a.pos.z, m = 0.4; const inX = px > b.cx - b.w / 2 - m && px < b.cx + b.w / 2 + m, inZ = pz > b.cz - b.d / 2 - m && pz < b.cz + b.d / 2 + m;
@@ -1725,7 +1754,7 @@ function tick(dt) {
   for (const f of fields) f.update(dt);
   for (const c of cows) c.update(dt); for (const c of cows2) c.update(dt);
   for (const c of chickens) c.update(dt);
-  if (eggPool) eggPool.update(dt);
+  for (const pl of [eggPool, milkPool, milkPool2]) if (pl) pl.update(dt);
   updateCustomers(dt);
   for (const f of farmers) updateFarmer(f, dt); for (const f of wheatWorkers) updateFarmer(f, dt); updateDriver(dt); if (carrier) updateCarrier(dt);
   if (factory) factory.update(dt);
@@ -1734,6 +1763,7 @@ function tick(dt) {
   for (const pd of pads) pd.update(dt);
   state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
   updateFlights(dt); updateParticles(dt); updateFloats(dt); updatePops(dt); updateAppears(dt); updatePuffs(dt); guidance(); updateLevel();
+  for (const c of cars) { c.g.position.x += c.dir * c.speed * dt; if (c.g.position.x > 42) c.g.position.x = -26; else if (c.g.position.x < -26) c.g.position.x = 42; }
   for (const w of windmills) w.rotation.z += dt * 0.9;
   const ap = a.pos; tmpV.copy(ap).add(camOff()); camera.position.lerp(tmpV, lerpF(6, dt));
   tmpV2.copy(ap).add(tmpV.set(0, 0, -1.2)); camera.lookAt(tmpV2);
