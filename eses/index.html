@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#090c15">
+<title>EsEs Maç Günü</title>
+<link rel="apple-touch-icon" href="crest.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="crest.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090c15;color:white;font:500 16px system-ui,sans-serif;overflow:hidden;touch-action:none;overscroll-behavior:none}
+canvas{display:block;outline:none}
+#status{position:fixed;inset:0;background:radial-gradient(ellipse at top,#351222,transparent 66%),#090c15;display:grid;place-items:center;text-align:center;z-index:3}
+section{width:min(82vw,400px)}
+img{width:clamp(50px,16vh,110px)}
+h1{font-size:clamp(20px,5vh,34px);letter-spacing:-.04em;line-height:1;margin:3vh 0 5vh}
+strong{display:block;font-size:1.77em;color:#ff2547}
+progress{display:block;width:85%;height:6px;border:0;border-radius:10px;background:#333442;margin:0 auto;accent-color:#ff2547;overflow:hidden}
+progress::-webkit-progress-bar{background:#333442}progress::-webkit-progress-value{background:#ff2547}
+p{font-size:15px;color:#e0e1e7;margin:14px auto}
+button{background:#121522ed;border:1px solid #ffffff40;color:white;border-radius:12px;padding:10px;cursor:pointer}
+#screen{position:fixed;top:10px;left:10px;line-height:0}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:block;text-align:center;position:fixed;top:15%;left:5%;right:5%;pointer-events:none;text-shadow:0 1px 5px black}}
+</style>
+<canvas id="canvas" tabindex="0" aria-label="EsEs Maç Günü"></canvas>
+<div id="status" role="status"><section>
+<img alt="Eskişehirspor" src="crest.png">
+<h1>ESKİŞEHİRSPOR<strong>MAÇ GÜNÜ</strong></h1>
+<progress id="load"></progress>
+<p id="message">Oyun yükleniyor…</p>
+<button id="retry" hidden>Yeniden dene</button>
+</section></div>
+<div id="rotate">Daha geniş bir görüş için cihazını yatay çevir.</div>
+<button id="screen" hidden title="Tam ekran" aria-label="Tam ekran"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button>
+<script src="index.js"></script>
+<script>
+const byId = id => document.getElementById(id);
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7441776,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const button = byId('screen');
+button.onclick = async () => {
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    } catch { button.hidden = true; }
+    byId('canvas').focus();
+};
+byId('retry').onclick = () => location.reload();
+function fail(reason) {
+    console.error(reason);
+    byId('message').textContent = 'Oyun açılamadı. WebGL 2 destekleyen güncel bir tarayıcı kullan.';
+    byId('load').hidden = true;
+    byId('retry').hidden = false;
+}
+async function play() {
+    if (Engine.getMissingFeatures({threads:false}).length) throw Error('WebGL 2 / WebAssembly');
+    const engine = new Engine(config);
+    await engine.startGame({onProgress:(n,total) => {
+        if (!total || !byId('status')) return;
+        byId('load').value = n/total;
+        if (n >= total) byId('message').textContent = 'Stadyum hazırlanıyor…';
+    }});
+    byId('status').remove();
+    button.hidden = !document.fullscreenEnabled;
+}
+play().catch(fail);
+</script>
+</html>
