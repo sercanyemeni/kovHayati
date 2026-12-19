@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#090c15">
-<title>EsEs Maç Günü</title>
+<title>EsEs Maç Günü V3</title>
 <link rel="apple-touch-icon" href="crest.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="crest.png">
@@ -24,7 +24,7 @@ button{background:#121522ed;border:1px solid #ffffff40;color:white;border-radius
 #rotate{display:none}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:block;text-align:center;position:fixed;top:15%;left:5%;right:5%;pointer-events:none;text-shadow:0 1px 5px black}}
 </style>
-<canvas id="canvas" tabindex="0" aria-label="EsEs Maç Günü"></canvas>
+<canvas id="canvas" tabindex="0" aria-label="EsEs Maç Günü V3"></canvas>
 <div id="status" role="status"><section>
 <img alt="Eskişehirspor" src="crest.png">
 <h1>ESKİŞEHİRSPOR<strong>MAÇ GÜNÜ</strong></h1>
@@ -37,7 +37,7 @@ button{background:#121522ed;border:1px solid #ffffff40;color:white;border-radius
 <script src="index.js"></script>
 <script>
 const byId = id => document.getElementById(id);
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":7441776,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.wasm":39514754,"match-v3.pck":9606924},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"match-v3.pck"};
 const button = byId('screen');
 button.onclick = async () => {
     try {
