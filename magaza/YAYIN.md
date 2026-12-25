@@ -3,7 +3,7 @@
 Uygulama kimliği: `com.sercanyemeni.kovegidem`. **İlk yüklemeden sonra değiştirilemez**; başka bir ad istiyorsan önce `mobil/` içinde değiştir.
 
 ## Telefonda dene (Android)
-GitHub > Actions > "Mağaza uygulaması" > son çalışma > `android-deneme-apk`. Zip içindeki APK'yı telefona kur.
+GitHub > Actions > "Android uygulaması" > son çalışma > `android-deneme-apk`. Zip içindeki APK'yı telefona kur.
 
 ## Google Play
 1. Play Console geliştirici hesabı aç (tek seferlik kayıt ücreti, kimlik doğrulaması).

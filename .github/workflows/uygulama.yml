@@ -1,9 +1,9 @@
-name: Mağaza uygulaması
+name: Android uygulaması
 on:
   workflow_dispatch:
   push: { branches: [main], paths: ['kaynak/**', 'mobil/**', '.github/workflows/uygulama.yml'] }
 permissions: { contents: read }
-concurrency: { group: uygulama, cancel-in-progress: true }
+concurrency: { group: android, cancel-in-progress: true }
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -30,14 +30,17 @@ jobs:
         with: { name: android-deneme-apk, path: mobil/android/app/build/outputs/apk/debug/*.apk, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         with: { name: android-play-aab, path: mobil/android/app/build/outputs/bundle/release/*.aab, if-no-files-found: error }
-  ios:
-    runs-on: macos-latest
-    timeout-minutes: 30
+  acilis-testi: # APK gerçek bir Android emülatöründe kurulur, açılır ve oyunun çalıştığı günlükten doğrulanır
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci --prefix mobil && npm ci --prefix kaynak && npm run build --prefix kaynak && cd mobil && npx cap sync ios
-      - name: iOS derleme kontrolü (imzasız, simülatör)
-        working-directory: mobil/ios/App
-        run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
+      - uses: actions/download-artifact@v4
+        with: { name: android-deneme-apk, path: apk }
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, emulator-options: '-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect', script: bash mobil/acilis-testi.sh }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: acilis-goruntusu, path: acilis.png, if-no-files-found: ignore }

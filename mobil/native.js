@@ -11,5 +11,5 @@ if (Capacitor.isNativePlatform()) {
   // iOS yer açmak için web deposunu silebilir: kayıt yoksa yedekten geri yükle
   let had = null; try { had = localStorage.getItem(KEY); } catch (e) { }
   if (!had) quiet(Preferences.get({ key: KEY }).then(({ value }) => { if (value) { localStorage.setItem(KEY, value); location.reload(); } }));
-  quiet(StatusBar.hide()); addEventListener('load', () => setTimeout(() => quiet(SplashScreen.hide()), 100));
+  quiet(StatusBar.hide()); addEventListener('load', () => setTimeout(() => { quiet(SplashScreen.hide()); const g = window.__game; if (g) console.log('KOVE HAZIR v' + g.version + ' ' + Capacitor.getPlatform() + ' ucgen=' + g.info.triangles); }, 1500));
 }

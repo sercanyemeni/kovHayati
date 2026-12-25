@@ -1,0 +1,18 @@
+name: iOS derleme kontrolü
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ['kaynak/**', 'mobil/**', '.github/workflows/ios.yml'] }
+permissions: { contents: read }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix mobil && npm ci --prefix kaynak && npm run build --prefix kaynak && cd mobil && npx cap sync ios
+      - name: iOS derleme kontrolü (imzasız, simülatör)
+        working-directory: mobil/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
