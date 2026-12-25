@@ -134,23 +134,35 @@ def crate(m, x, y, z, w, h, d, c=0xc58a4a):
         for sx in (-1, 1): m.box(0.05, h / 3 - 0.03, d, jit(c, 0.1), x + sx * w / 2, y + h * (k + 0.5) / 3, z, b=0)
     for sx in (-1, 1):
         for sz in (-1, 1): m.box(0.09, h + 0.03, 0.09, jit(c, 0.1), x + sx * w / 2, y + h / 2, z + sz * d / 2, b=0)
-def stall(m, a, b):
-    n = 20
-    for i in range(n): m.box(7.2 / n - 0.012, 0.82, 0.08, jit(WOOD, 0.1), -3.6 + 7.2 / n * (i + .5), 0.43, 0.6, b=0.015, cuts=1); m.box(7.2 / n - 0.012, 0.82, 0.08, jit(WOOD, 0.1), -3.6 + 7.2 / n * (i + .5), 0.43, -0.6, b=0.015, cuts=1)
-    for x in (-1, 1): m.box(0.1, 0.82, 1.2, jit(WOOD, 0.1), x * 3.58, 0.43, 0, b=0.02)
-    for i in range(4): m.box(7.4, 0.1, 0.37, jit(0xe9cfa0, 0.05), 0, 0.96, -0.56 + i * 0.373, b=0.02)
-    k = 24
-    for i in range(k):
-        x = -3.65 + 7.3 / k * (i + .5); c = a if i % 2 else b
-        for sz in (-1, 1): m.box(7.3 / k, 0.3, 0.05, c, x, 0.82, sz * 0.77, rx=-sz * 0.12, b=0); m.ball(7.3 / k / 2, c, x, 0.67, sz * 0.785, sz=0.18, sub=1)
-    for x in (-3.55, 3.55): m.cyl(0.06, 0.06, 2.2, CREAM, x, 1.1, -0.6, seg=8); m.ball(0.1, 0xf2c14e, x, 2.25, -0.6, sub=1)
-    for i in range(15):  # flama
-        x = -3.3 + i * 0.471; y = 2.05 - 0.28 * (1 - ((x) / 3.5) ** 2); m.prism([(-.15, 0), (.15, 0), (0, -.3)], 0.02, [0xe8476a, 0xffc93c, 0x3aa6b9, 0x5fb648][i % 4], x, y, -0.6); m.box(0.48, 0.02, 0.02, CREAM, x, y, -0.6, b=0)
-    m.box(0.62, 0.36, 0.5, 0x5b6b78, 3.1, 1.2, 0.05, b=0.05); m.box(0.5, 0.06, 0.32, 0x8fd0ee, 3.1, 1.4, 0.12, rx=0.5); m.box(0.62, 0.12, 0.46, 0x465460, 3.1, 1.06, 0.05)
+def stall(m, a, b, n):
+    """Pazar tezgâhı: solda n eşit bölmeli sergi (8.4 br), sağda kasa. Müşteri +z tarafında."""
+    L, X0, X1 = 9.3, -4.65, 3.75; w = (X1 - X0) / n; P = 24
+    m.box(L - 0.1, 0.12, 1.5, WD, 0, 0.06, 0, b=0.02)
+    for i in range(P):
+        x = -L / 2 + L / P * (i + .5)
+        for sz in (-1, 1): m.box(L / P - 0.015, 0.8, 0.08, jit(WOOD, 0.08), x, 0.5, sz * 0.74, b=0.015, cuts=1)
+    for x in (-1, 1): m.box(0.1, 0.8, 1.44, jit(WOOD, 0.08), x * (L / 2 - 0.05), 0.5, 0, b=0.02)
+    m.box(L + 0.1, 0.09, 1.72, 0xe3c08a, 0, 0.94, 0, b=0.03)  # tabla
+    for i in range(n): m.box(w - 0.12, 0.02, 1.46, [0xf6e7c4, 0xefdcb2][i % 2], X0 + w * (i + .5), 0.992, 0, b=0)
+    for i in range(n + 1): m.box(0.1, 0.24, 1.6, jit(WD), X0 + w * i + (0.05 if i == 0 else 0), 1.08, 0, b=0.025)
+    for sz in (-1, 1): m.box(X1 - X0, 0.2, 0.09, jit(WD), (X0 + X1) / 2, 1.06, sz * 0.79, b=0.025)
+    k = 31
+    for i in range(k):  # çizgili etek
+        x = -L / 2 + L / k * (i + .5); c = a if i % 2 else b
+        for sz in (-1, 1): m.box(L / k, 0.24, 0.04, c, x, 0.8, sz * 0.87, rx=-sz * 0.1, b=0); m.ball(L / k / 2, c, x, 0.68, sz * 0.885, sz=0.18, sub=1)
+    for i in range(n):  # müşteri tarafında ürün tabelası (simgeyi oyun basar)
+        m.box(0.74, 0.62, 0.05, WD, X0 + w * (i + .5), 0.5, 0.97, rx=-0.42, b=0.02); m.box(0.64, 0.52, 0.03, 0xfff6dc, X0 + w * (i + .5), 0.514, 1.0, rx=-0.42, b=0)
+    x = 4.2  # kasa
+    m.box(0.62, 0.14, 0.62, 0x465460, x, 1.06, 0, b=0.03); m.box(0.6, 0.34, 0.42, 0x5b6b78, x, 1.28, -0.08, b=0.05); m.box(0.46, 0.05, 0.3, 0x8fd0ee, x, 1.42, 0.12, rx=0.6); m.box(0.16, 0.2, 0.05, 0x465460, x, 1.52, -0.2, b=0.01); m.box(0.4, 0.2, 0.06, 0xb8f08a, x, 1.68, -0.2, b=0.02)
+    x, z = 5.02, 0.35  # şemsiye
+    m.cyl(0.3, 0.34, 0.16, 0x9a948a, x, 0.08, z, seg=12); m.cyl(0.05, 0.05, 2.75, CREAM, x, 1.4, z, seg=8); m.ball(0.09, 0xf2c14e, x, 2.92, z, sub=1)
+    bm = bmesh.new(); N = 16; top = bm.verts.new((x, 2.85, z)); r1 = [bm.verts.new((x + 1.15 * math.cos(t * 2 * pi / N), 2.36, z + 1.15 * math.sin(t * 2 * pi / N))) for t in range(N)]; r2 = [bm.verts.new((v.co.x, 2.2, v.co.z)) for v in r1]
+    for t in range(N): u = (t + 1) % N; bm.faces.new((top, r1[u], r1[t])); bm.faces.new((r1[t], r1[u], r2[u], r2[t]))
+    m.push(bm, lambda c, nn: a if int((math.atan2(c.z - z, c.x - x) % (2 * pi)) / (2 * pi) * N) % 4 < 2 else b)
 @model('stall')
-def _(m): stall(m, 0xe53935, 0xffffff)
+def _(m): stall(m, 0xe53935, 0xffffff, 7)
 @model('stall2')
-def _(m): stall(m, 0x2f7fd1, 0xfff3d0)
+def _(m): stall(m, 0x2f7fd1, 0xffffff, 6)
 @model('shelf')
 def _(m):
     for i in range(4): m.box(1.3, 0.08, 0.28, jit(WOOD, 0.1), 0, 0.76, -0.45 + i * 0.3, b=0.02)
