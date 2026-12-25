@@ -1,0 +1,3 @@
+{ "appId": "com.sercanyemeni.kovegidem", "appName": "Köve Gidem Hacım", "webDir": "www", "backgroundColor": "#6cc04a", "loggingBehavior": "debug",
+  "ios": { "contentInset": "never", "scrollEnabled": false },
+  "plugins": { "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 4000, "backgroundColor": "#6cc04a", "androidScaleType": "CENTER_CROP" } } }

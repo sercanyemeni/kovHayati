@@ -6,10 +6,11 @@
 <meta name="claude:search" content="KÖVE GİDEM HACIM (eski adıyla Çiftlik Koşusu), tarayıcıda ve telefonda oynanan 3D arcade idle çiftlik oyunu. Karakterini joystick ile koşturur, mısır tarlasında mısır biçip sırtında istifler, pazarda müşterilere satar, parayla işçi tutar, traktör alır, inek çiftliğini açıp süt ve peynir satar, tavuk kümesi kurup yumurta satar, her iş kolunu yükseltirsin. Township reklamlarındaki mısır-süt toplama oyununa benzer; arcade idle, hypercasual farm game, farming tycoon.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#5ec15a">
+<!--HEAD-->
 <style>
   html, body { margin:0; height:100%; overflow:hidden; background:#6cc04a; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   canvas { display:block; touch-action:none; }
-  #hud { position:fixed; inset:0; pointer-events:none; }
+  #hud { position:fixed; inset:0; pointer-events:none; transition:opacity .4s; } body:has(#start:not(.hide)) #hud { opacity:0; visibility:hidden; }
   .pill { position:absolute; display:flex; align-items:center; gap:8px; background:rgba(28,36,28,.78); color:#fff; border-radius:999px; padding:7px 16px 7px 10px; font-weight:800; font-size:20px; box-shadow:0 4px 14px rgba(0,0,0,.25); border:2px solid rgba(255,255,255,.18); }
   #money { left:50%; transform:translateX(-50%); top: calc(env(safe-area-inset-top) + 10px); min-width:120px; justify-content:center; }
   .cash { width:30px; height:18px; border-radius:4px; background:linear-gradient(180deg,#5fd36a,#2e9e3c); position:relative; box-shadow:0 2px 0 #1d6b28, 0 -2px 0 #7fe58a; }
@@ -18,8 +19,8 @@
   @keyframes bump { 0%{transform:translateX(-50%) scale(1)} 40%{transform:translateX(-50%) scale(1.15)} 100%{transform:translateX(-50%) scale(1)} }
   #bag { left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 10px); font-size:15px; padding:6px 12px; }
   .btn.on { background:#2e7d32; border-color:#8dff7a; }
-  #btns { position:absolute; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 10px); display:grid; grid-template-columns: repeat(2, 42px); gap:8px; pointer-events:auto; }
-  .btn { width:42px; height:42px; border-radius:50%; border:2px solid rgba(255,255,255,.18); background:rgba(28,36,28,.78); color:#fff; font-size:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; }
+  #btns { position:absolute; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 10px); display:grid; grid-template-columns: 46px; gap:10px; pointer-events:auto; }
+  .btn { position:relative; width:46px; height:46px; border-radius:50%; border:2px solid rgba(255,255,255,.18); background:rgba(28,36,28,.78); color:#fff; font-size:20px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; }
   .btn:active { transform:scale(.92); }
   .btn.off { opacity:.45; }
   #dismount { position:absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 90px); pointer-events:auto; display:none; background:linear-gradient(180deg,#ff8a65,#e64a19); color:#fff; border:3px solid #fff; border-radius:16px; padding:12px 16px; font-weight:900; font-size:16px; box-shadow:0 6px 18px rgba(0,0,0,.3); cursor:pointer; }
@@ -30,18 +31,38 @@
   .float { position:absolute; color:#fff; font-weight:900; font-size:22px; text-shadow:0 2px 0 rgba(0,0,0,.35), 0 0 8px rgba(0,0,0,.25); pointer-events:none; transform:translate(-50%,-50%); animation: floatUp 1s ease-out forwards; white-space:nowrap; }
   .float.gold { color:#8dff7a; }
   @keyframes floatUp { 0%{opacity:0; margin-top:10px; transform:translate(-50%,-50%) scale(.6)} 15%{opacity:1; transform:translate(-50%,-50%) scale(1.15)} 100%{opacity:0; margin-top:-70px; transform:translate(-50%,-50%) scale(1)} }
-  #toast { position:absolute; left:50%; top: calc(env(safe-area-inset-top) + 70px); transform:translateX(-50%) scale(.8); background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; font-weight:900; font-size:20px; padding:10px 22px; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.3); opacity:0; transition: all .3s cubic-bezier(.2,1.4,.4,1); white-space:nowrap; }
+  #toast { position:absolute; left:50%; top: calc(env(safe-area-inset-top) + 70px); transform:translateX(-50%) scale(.8); background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; font-weight:900; font-size:20px; padding:10px 22px; border-radius:14px; box-shadow:0 8px 24px rgba(0,0,0,.3); opacity:0; transition: all .3s cubic-bezier(.2,1.4,.4,1); width:max-content; max-width:calc(100vw - 150px); text-align:center; line-height:1.2; }
   #toast.show { opacity:1; transform:translateX(-50%) scale(1); }
-  #confirm { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; pointer-events:auto; }
+  #confirm { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; pointer-events:auto; }
   #confirm .box { background:#fff; border-radius:18px; padding:22px; width:min(86vw,340px); text-align:center; color:#223; }
   #confirm .box button { margin:8px; padding:10px 18px; border-radius:10px; border:none; font-weight:700; font-size:15px; cursor:pointer; }
   #confirm .yes { background:#e04848; color:#fff; } #confirm .no { background:#dde; }
   #map { position:fixed; inset:0; z-index:15; background:rgba(10,30,20,.5); display:none; align-items:center; justify-content:center; } #map.show { display:flex; }
   #map .box { background:linear-gradient(180deg,#fffdf5,#fff3c4); border-radius:20px; padding:18px; width:min(84vw,320px); text-align:center; color:#3a2a00; box-shadow:0 20px 60px rgba(0,0,0,.4); }
   #map button { display:block; width:100%; margin-top:8px; padding:13px; border-radius:14px; border:none; font-weight:900; font-size:17px; cursor:pointer; background:linear-gradient(180deg,#5fbf5a,#3a9a3c); color:#fff; box-shadow:0 4px 0 #2a7430; } #map button:disabled { background:#d9dccf; color:#8b8f80; box-shadow:none; } #map #mapClose { background:#e9efe6; color:#2e4a2e; box-shadow:none; }
-  #loading { position:fixed; inset:0; background:#6cc04a; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:22px; z-index:10; }
+  #loading { position:fixed; inset:0; z-index:40; background:linear-gradient(180deg,#8fd3f0,#b9e6f7 55%,#6cc04a 56%,#5aa83c); color:#fff; display:flex; flex-direction:column; gap:18px; align-items:center; justify-content:center; font-weight:800; font-size:16px; text-align:center; text-shadow:0 2px 6px rgba(0,0,0,.35); transition:opacity .35s; }
+  #loading.hide { opacity:0; pointer-events:none; }
+  .appicon { width:128px; height:128px; border-radius:29px; box-shadow:0 14px 34px rgba(0,0,0,.3), 0 0 0 4px #fff; }
+  #loading .ldbar { width:180px; height:12px; border-radius:99px; background:rgba(0,0,0,.22); overflow:hidden; } #loading .ldbar i { display:block; height:100%; width:45%; border-radius:99px; background:linear-gradient(90deg,#ffe27a,#f0a500); animation: ld 1.1s ease-in-out infinite; }
+  @keyframes ld { 0%{ transform:translateX(-100%) } 100%{ transform:translateX(230%) } }
+  .sheet { position:fixed; inset:0; z-index:22; display:none; align-items:center; justify-content:center; background:rgba(10,30,20,.55); padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 14px); box-sizing:border-box; }
+  .sheet.show { display:flex; }
+  .sheet .card { background:linear-gradient(180deg,#fffdf5,#fff3c4); border-radius:24px; padding:18px; width:min(100%,380px); max-height:100%; box-sizing:border-box; display:flex; flex-direction:column; color:#3a2a00; box-shadow:0 20px 60px rgba(0,0,0,.4); animation: cardIn .28s cubic-bezier(.2,1.3,.4,1) both; }
+  @keyframes cardIn { 0%{ transform:translateY(24px) scale(.94); opacity:0 } }
+  .sheet h2 { margin:0 0 10px; font-size:21px; font-weight:900; text-align:center; } .sheet .scroll { overflow-y:auto; min-height:0; -webkit-overflow-scrolling:touch; }
+  .sheet .big { display:block; width:100%; margin-top:12px; padding:14px; border-radius:16px; border:none; font-weight:900; font-size:18px; cursor:pointer; background:linear-gradient(180deg,#5fbf5a,#3a9a3c); color:#fff; box-shadow:0 4px 0 #2a7430; } .sheet .big:active { transform:translateY(3px); box-shadow:0 1px 0 #2a7430; } .sheet .big:disabled { background:#d9dccf; color:#8b8f80; box-shadow:none; }
+  .sheet .plain { background:#e9efe6; color:#2e4a2e; box-shadow:none; }
+  .row { display:flex; align-items:center; gap:10px; width:100%; box-sizing:border-box; padding:12px 14px; margin-top:8px; border:0; border-radius:14px; background:#fff; color:#3a2a00; font:inherit; font-weight:800; font-size:16px; text-align:left; cursor:pointer; text-decoration:none; } .row > span:first-child { flex:1; }
+  .sw { width:48px; height:28px; border-radius:99px; background:#cfd4c6; position:relative; transition:background .2s; flex:none; } .sw:after { content:""; position:absolute; left:3px; top:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 2px 4px rgba(0,0,0,.25); transition:transform .2s; } .on > .sw { background:#3fae49; } .on > .sw:after { transform:translateX(20px); }
+  .row.danger { color:#c0392b; } .fine { font-size:12px; color:#8a7a4a; text-align:center; margin-top:12px; font-weight:600; }
+  .badge { position:absolute; right:-4px; top:-4px; min-width:20px; height:20px; padding:0 5px; box-sizing:border-box; border-radius:99px; background:#e53935; color:#fff; font-size:12px; font-weight:900; line-height:20px; text-align:center; display:none; }
+  .days { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; } .day { background:#fff; border-radius:12px; padding:8px 2px; text-align:center; font-size:11px; font-weight:800; color:#8a7a4a; border:2px solid transparent; } .day b { display:block; font-size:14px; color:#2e7d32; margin-top:2px; } .day i { font-style:normal; font-size:20px; display:block; } .day.past { opacity:.45; } .day.now { border-color:#f0a500; background:#fff8dc; } .day:last-child { grid-column:span 2; }
+  .ach { display:flex; align-items:center; gap:10px; background:#fff; border-radius:14px; padding:10px 12px; margin-top:8px; } .ach.done { opacity:.55; } .ach > i { font-style:normal; font-size:26px; } .ach .t { flex:1; min-width:0; font-weight:800; font-size:14px; } .ach .pb { height:7px; border-radius:99px; background:#ebe3c4; margin-top:5px; overflow:hidden; } .ach .pb u { display:block; height:100%; background:linear-gradient(90deg,#ffd84d,#f0a500); } .ach button { border:0; border-radius:12px; padding:9px 11px; font-weight:900; font-size:13px; background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; box-shadow:0 3px 0 #b87a00; cursor:pointer; } .ach em { font-style:normal; font-size:12px; font-weight:800; color:#8a7a4a; }
+  .prize { font-size:40px; font-weight:900; color:#2e7d32; text-align:center; margin:10px 0 4px; }
+  #finger { position:fixed; left:50%; bottom:24%; z-index:5; font-size:54px; pointer-events:none; display:none; filter:drop-shadow(0 6px 8px rgba(0,0,0,.35)); animation: drag 1.9s ease-in-out infinite; } @keyframes drag { 0%{ transform:translate(-90%,0); opacity:0 } 18%{ opacity:1 } 75%{ transform:translate(30%,-60px); opacity:1 } 100%{ transform:translate(30%,-60px); opacity:0 } }
+  #newTag { display:none; }
   #vignette { position:fixed; inset:0; pointer-events:none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.22) 100%); }
-  #start { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background: linear-gradient(180deg, #8fd3f0 0%, #b9e6f7 45%, #6cc04a 46%, #5aa83c 100%); transition: opacity .45s; }
+  #start { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background: linear-gradient(180deg, rgba(60,160,215,.82) 0%, rgba(120,200,235,.35) 45%, rgba(40,110,40,.55) 100%); transition: opacity .45s; }
   #start.hide { opacity:0; pointer-events:none; }
   #start .ver { position:absolute; right:14px; bottom: calc(env(safe-area-inset-bottom) + 10px); color:#fff; opacity:.65; font-size:12px; font-weight:700; letter-spacing:.3px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
   #update { position:fixed; left:50%; top: calc(env(safe-area-inset-top) + 118px); transform:translateX(-50%) translateY(-20px); z-index:30; display:none; background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; font-weight:900; font-size:16px; padding:12px 20px; border-radius:16px; border:0; box-shadow:0 10px 26px rgba(0,0,0,.35); cursor:pointer; opacity:0; transition: all .35s cubic-bezier(.2,1.4,.4,1); pointer-events:auto; font-family:inherit; white-space:nowrap; }
@@ -78,7 +99,8 @@
 </style>
 </head>
 <body>
-<div id="loading">Çiftlik hazırlanıyor…</div>
+<div id="loading"><img class="appicon" src="__ICON__" alt=""><div class="ldbar"><i></i></div><div id="ldTxt">Çiftlik hazırlanıyor…</div></div>
+<script>window.addEventListener("error",function(){var l=document.getElementById("ldTxt");if(l)l.textContent="Oyun açılamadı. Cihazının tarayıcısı 3D (WebGL) desteklemiyor olabilir.";});</script>
 <div id="vignette"></div>
 <div id="hud">
   <div id="money" class="pill"><span class="cash"></span><span id="moneyVal">0</span></div>
@@ -86,29 +108,35 @@
   <div id="bag" class="pill">🎒 <span id="bagVal">0/10</span></div>
   <div id="quest"><div id="qTitle">📋 Görev</div><div id="qBar"><div id="qFill"></div></div><div id="qMeta">0/10 · 💰 60</div></div>
   <div id="btns">
-    <button class="btn" id="musicBtn" title="Müzik">🎵</button>
-    <button class="btn" id="muteBtn" title="Ses">🔊</button>
-    <button class="btn" id="ecoBtn" title="Pil modu">⚡</button>
-    <button class="btn" id="resetBtn" title="Sıfırla">↺</button>
-    <button class="btn" id="mapBtn" title="Harita">🗺️</button>
+    <button class="btn" id="setBtn" aria-label="Ayarlar">⚙️</button>
+    <button class="btn" id="giftBtn" aria-label="Ödüller">🎁<b class="badge" id="giftBadge"></b></button>
+    <button class="btn" id="mapBtn" aria-label="Harita">🗺️</button>
   </div>
   <button id="dismount">🚶 Traktörden in</button>
   <div id="toast"></div>
   <div id="hint">Ekrana bas ve sürükle: tarlaya koş, mısırları biç!</div>
 </div>
 <div id="joy"><div id="knob"></div></div>
-<div id="start"><div class="logo">🌽 KÖVE GİDEM<br>HACIM</div><div class="sub">Hacım köve gidem mi len?</div><button id="playBtn">OYNA</button><div class="ver" id="verTag"></div></div>
+<div id="start"><img class="appicon" src="__ICON__" alt=""><div class="logo">KÖVE GİDEM<br>HACIM</div><div class="sub">Hacım köve gidem mi len?</div><button id="playBtn">OYNA</button><div class="ver" id="verTag"></div></div>
 <button id="update">Yeni sürüm var! Dokun, güncelle</button>
 <div id="finish"><div class="card"><div class="trophy">🏆</div><div class="ttl">Köve gittin hacım!</div><div class="sub">Geliştirecek bir şey kalmadı. Harika iş çıkardın!</div>
   <div class="stats"><div><b id="fEarned">0</b><span>Toplam kazanç</span></div><div><b id="fSold">0</b><span>Satılan ürün</span></div><div><b id="fTime">0</b><span>Süre</span></div><div><b id="fLvl">0</b><span>Seviye</span></div></div>
   <button id="fRestart">Yeniden Başla</button><button id="fStay">Çiftlikte Kal</button></div></div>
 <div id="map"><div class="box"><div style="font-weight:900;font-size:20px;margin-bottom:8px">🗺️ Nereye gidem?</div><div id="mapList"></div><button id="mapClose">Kapat</button></div></div>
+<div id="finger">👆</div>
+<div id="settings" class="sheet"><div class="card"><h2>⚙️ Ayarlar</h2><div class="scroll">
+  <button class="row" id="musicBtn"><span>🎵 Müzik</span><span class="sw"></span></button>
+  <button class="row" id="muteBtn"><span>🔊 Ses efektleri</span><span class="sw"></span></button>
+  <button class="row" id="vibBtn"><span>📳 Titreşim</span><span class="sw"></span></button>
+  <button class="row" id="ecoBtn"><span>🔋 Pil tasarrufu</span><span class="sw"></span></button>
+  <a class="row" id="privacy" href="https://sercanyemeni.github.io/kovHayati/gizlilik.html" target="_blank" rel="noopener"><span>🔒 Gizlilik politikası</span><span>›</span></a>
+  <button class="row danger" id="resetBtn"><span>↺ Oyunu sıfırla</span></button>
+  <div class="fine" id="about"></div></div><button class="big" data-close>Oyuna dön</button></div></div>
+<div id="gifts" class="sheet"><div class="card"><h2>🎁 Ödüller</h2><div class="scroll"><div class="days" id="days"></div><button class="big" id="dayBtn">Bugünün ödülünü al</button><h2 style="margin-top:18px">🏅 Başarımlar</h2><div id="achList"></div></div><button class="big plain" data-close>Kapat</button></div></div>
+<div id="offline" class="sheet"><div class="card"><h2>🌙 Sen yokken</h2><div style="text-align:center;font-weight:700" id="offTxt"></div><div class="prize" id="offAmt"></div><button class="big" id="offBtn">Topla</button></div></div>
 <div id="confirm"><div class="box"><div style="font-weight:800;font-size:18px;margin-bottom:6px">Oyunu sıfırla?</div><div style="font-size:14px;color:#556">Tüm ilerleme silinir.</div><div><button class="no" id="cNo">Vazgeç</button><button class="yes" id="cYes">Sıfırla</button></div></div></div>
 
 <script type="application/json" id="models">__MODELS__</script>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
-</script>
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -116,7 +144,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
-const GAME_VERSION = 24; // her yayında +1; version.json ile aynı olmalı
+const GAME_VERSION = 25; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40, apple: 14, juice: 65, wool: 45, sweater: 190, fish: 38, can: 150 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48, apple: 0.28, juice: 0.5, wool: 0.34, sweater: 0.27, fish: 0.2, can: 0.25 };
 const SLOT = { egg: 0.25, apple: 0.25 }; // sırtta kapladığı yer: yumurta satır başına 4'lü dizilir, çeyrek yer tutar
@@ -240,7 +268,10 @@ function bubbleTex(emoji, n) {
 function maxTex() { return cached('max', () => canvasTex(256, 96, (x, w, h) => { x.fillStyle = '#e53935'; x.font = '900 86px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#fff'; x.strokeText('MAX', w / 2, h / 2); x.fillText('MAX', w / 2, h / 2); })); }
 
 // ---------- ses ----------
-let audioCtx = null, muted = false;
+const pref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch (e) { return d; } }, setPref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { } };
+let vibOn = pref('ciftlik-titresim', true); // uygulamada yerel titreşim motoru, tarayıcıda vibrate
+function haptic(kind = 'light') { if (!vibOn || booting) return; if (window.KoyNative) window.KoyNative.haptic(kind); else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(kind === 'success' ? [18, 40, 28] : kind === 'medium' ? 22 : 9); }
+let audioCtx = null, muted = pref('ciftlik-sessiz', false);
 function ensureAudio() { if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); startMusic(); } return audioCtx; }
 function beep(freq, dur = 0.07, type = 'sine', vol = 0.12, slide = 0) {
   if (muted) return;
@@ -257,12 +288,12 @@ const sfx = {
   harvest: () => beep(520 + Math.random() * 120, 0.06, 'triangle', 0.07),
   drop: () => beep(380, 0.07, 'sine', 0.07, 120),
   coin: () => beep(1200 + Math.random() * 300, 0.09, 'square', 0.04),
-  buy: () => { beep(523, 0.12, 'triangle', 0.1); setTimeout(() => beep(659, 0.12, 'triangle', 0.1), 90); setTimeout(() => beep(784, 0.2, 'triangle', 0.1), 180); },
+  buy: () => { haptic('medium'); beep(523, 0.12, 'triangle', 0.1); setTimeout(() => beep(659, 0.12, 'triangle', 0.1), 90); setTimeout(() => beep(784, 0.2, 'triangle', 0.1), 180); },
   pay: () => beep(260, 0.05, 'sawtooth', 0.03, 200),
   moo: () => beep(180, 0.35, 'sawtooth', 0.05, -60),
   cluck: () => { beep(900, 0.06, 'square', 0.03, 300); setTimeout(() => beep(700, 0.08, 'square', 0.03, -200), 80); },
   engine: () => beep(90, 0.3, 'sawtooth', 0.05, 40),
-  win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, i === 5 ? 0.6 : 0.14, 'triangle', 0.12), i * 110)); },
+  win: () => { haptic('success'); [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, i === 5 ? 0.6 : 0.14, 'triangle', 0.12), i * 110)); },
 };
 
 // ---------- arka plan müziği (Web Audio ile anlık üretilir, ses dosyası yok) ----------
@@ -660,10 +691,13 @@ class Tractor extends Carrier {
 const state = {
   money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0, fieldC: false, barn2: false, cows2: 0, market: false, deliveries: 0, order: null, soldBy: {}, questIdx: 0,
   capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, chickenLvl: 0, eggLvl: 0, eggPool: 0, milkPool: 0, milkPool2: 0,
+  lastSeen: 0, rate: 0, day: '', streak: 0, ach: {},
   r1: false, r2: false, r3: false, orchard: false, juice: false, gardeners: 0, appleLvl: 0, juiceLvl: 0, queue2Lvl: 0, carriersX: 0, westCarriers: 0, wcLvl: 0, sheepPen: false, sheep: 0, woolLvl: 0, weave: false, weaveLvl: 0, fieldD: false, woolPool: 0, dock: false, boats: 0, netLvl: 0, boatLvl: 0, fishPool: 0, cannery: false, canLvl: 0, shipDeal: false, voyages: 0, cargo: null, playTime: 0, finished: false,
 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') Object.assign(state, s); } catch (e) { }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { } }
+let resetting = false; // sıfırlarken kapanış kaydı eski oyunu geri yazmasın
+function save() { if (resetting) return; if (playing) state.lastSeen = Date.now(); const j = JSON.stringify(state); try { localStorage.setItem(SAVE_KEY, j); } catch (e) { } if (window.KoyNative) window.KoyNative.backup(j); }
+function wipe() { resetting = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } Promise.resolve(window.KoyNative && window.KoyNative.backup('')).finally(() => location.reload()); }
 setInterval(save, 4000);
 
 const player = new Human({ dress: 0xe84a5f, pants: 0x3b6fc4, hair: 0x7a4520, hat: 0xf2cf6b, tail: true }, 7.5, 10);
@@ -1099,7 +1133,9 @@ const cashZone = cashG.position;
 const M1 = { stores: stallStores, order: SELL_ORDER, zone: stallZone, stall: stallG, cash: cashPile, cashZone, qLen: () => UP.queueLen(), spawnT: 1, open: () => true,
   wants() { const w = ['corn']; if (state.barn) w.push('milk'); if (state.factory) w.push('cheese'); if (state.coop) w.push('egg'); if (state.bakery) w.push('cake'); if (state.wheatField) w.push('wheat'); if (state.mill) w.push('flour'); return w; } };
 const markets = [M1]; const marketOf = (type) => (stallStores[type] ? M1 : M2); const sellDest = (type) => ({ store: marketOf(type).stores[type], zone: marketOf(type).zone });
+let salesAcc = 0, salesT = 0; // satış hızı ölçümü: 'sen yokken' kazancı bundan hesaplanır
 function payCash(v, mk) {
+  salesAcc += v;
   const pile = mk.cash; if (pile.canAccept()) { const cash = makeItem('cash'); cash.userData.value = v; pile.receive(cash, mk.stall.localToWorld(new THREE.Vector3(3.1, 1.5, 0)), 0.35); }
   else { const top = pile.items[pile.items.length - 1]; if (top) top.userData.value = (top.userData.value || 0) + v; else state.money += v, state.earned += v; }
 }
@@ -1484,7 +1520,7 @@ new Pad({ x: -72.5, z: 14.6, icon: '🚢', title: 'Gemi Seferi', ...buyOnce('shi
 const PLACES = [{ n: '🏡 Çiftlik', x: 4.6, z: 14.6, on: () => true }, { n: '🐄 Güney Ahırı', x: 5, z: -30, on: () => state.barn2 }, { n: '🍎 Meyve Bahçesi', x: -30, z: 14.6, on: P1 }, { n: '🐑 Koyun Yaylası', x: -33, z: -16, on: P2 }, { n: '⛵ Balıkçı Gölü', x: -61.4, z: 8, on: P3 }];
 const mapEl = document.getElementById('map'), mapBtn = document.getElementById('mapBtn'), mapList = document.getElementById('mapList');
 function travel(pl) { const a = actor(); a.pos.set(pl.x, 0, pl.z); a.vel.set(0, 0, 0); camera.position.copy(a.pos).add(camOff()); for (let i = 0; i < 8; i++) puff(a.pos.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), 0.4, rnd(-0.8, 0.8))), 1.6); mapEl.classList.remove('show'); toast(pl.n); }
-mapBtn.addEventListener('click', () => { mapList.innerHTML = ''; for (const pl of PLACES) { const b = document.createElement('button'); b.textContent = pl.on() ? pl.n : '🔒 ' + pl.n.slice(pl.n.indexOf(' ') + 1); b.disabled = !pl.on(); b.addEventListener('click', () => travel(pl)); mapList.appendChild(b); } mapEl.classList.add('show'); });
+mapBtn.addEventListener('click', () => { mapList.innerHTML = ''; for (const pl of PLACES) { const b = document.createElement('button'); b.textContent = pl.on() ? pl.n : '🔒 ' + pl.n.slice(pl.n.indexOf(' ') + 1); b.disabled = !pl.on(); b.addEventListener('click', () => travel(pl)); mapList.appendChild(b); } openSheet(mapEl); });
 document.getElementById('mapClose').addEventListener('click', () => mapEl.classList.remove('show'));
 
 // ---------- traktör kurulum / binme ----------
@@ -1624,7 +1660,7 @@ function updateCarrier(carrier, dt) {
     }
   } else {
     const type = carrier.items.length ? carrier.items[carrier.items.length - 1].userData.type : null;
-    if (!type) { a.st = 'pick'; a.to = null; return; }
+    if (!type) { a.st = 'pick'; carrier.to = null; return; }
     const sd = sellDest(type), wk = works.find(w => w.inType === type && w.wants()); let dest = sd.store, zone = sd.zone;
     if (truck && truck.wants(type)) { dest = truck.acceptor(type); zone = truck.zone; }
     else if (ship && ship.wants(type)) { dest = ship.acceptor(type); zone = ship.zone; }
@@ -1632,12 +1668,12 @@ function updateCarrier(carrier, dt) {
     else if (type === 'milk' && factoryWants()) { dest = factory.input; zone = factory.inZone; }
     else if (type === 'egg' && bakeryWants('egg')) { dest = bakery.inEgg; zone = bakery.inZone; }
     else if (type === 'cheese' && bakeryWants('cheese')) { dest = bakery.inCheese; zone = bakery.inZone; }
-    if (a.to && a.to.type === type && a.to.dest.canAccept()) { dest = a.to.dest; zone = a.to.zone; } else a.to = { type, dest, zone };
+    if (carrier.to && carrier.to.type === type && carrier.to.dest.canAccept()) { dest = carrier.to.dest; zone = carrier.to.zone; } else carrier.to = { type, dest, zone };
     if (carrier.goTo(zone, dt, 0.7)) {
       if (!dest.canAccept()) { carrier.moveDir({ x: 0, z: 0 }, dt); return; }
       if (a.t <= 0) {
         const m = carrier.takeItem(type); dest.receive(m, m.position.clone(), 0.3); a.t = 0.1; if (nearView(carrier.pos, 24)) sfx.drop();
-        if (carrier.count() === 0) { a.st = 'pick'; a.to = null; const next = pickJob(carrier, srcs) || srcs[(srcs.findIndex(s => s.job === a.job) + 1) % srcs.length]; a.job = next.job; }
+        if (carrier.count() === 0) { a.st = 'pick'; carrier.to = null; const next = pickJob(carrier, srcs) || srcs[(srcs.findIndex(s => s.job === a.job) + 1) % srcs.length]; a.job = next.job; }
       }
     }
   }
@@ -1695,9 +1731,10 @@ cv.addEventListener('touchcancel', endJoy);
 cv.addEventListener('mousedown', e => startJoy(e.clientX, e.clientY, 'mouse'));
 addEventListener('mousemove', e => { if (input.id === 'mouse') moveJoy(e.clientX, e.clientY); });
 addEventListener('mouseup', () => { if (input.id === 'mouse') endJoy(); });
-document.getElementById('muteBtn').addEventListener('click', e => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; });
-const startEl = document.getElementById('start');
-function startGame() { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); music.next = audioCtx.currentTime + 0.15; startEl.classList.add('hide'); setTimeout(() => startEl.remove(), 500); }
+const toggle = (id, get, flip) => { const el = document.getElementById(id), sync = () => { el.classList.toggle('on', get()); el.setAttribute('aria-pressed', get()); }; sync(); el.addEventListener('click', () => { flip(); sync(); haptic(); }); };
+toggle('muteBtn', () => !muted, () => { muted = !muted; setPref('ciftlik-sessiz', muted); }); toggle('vibBtn', () => vibOn, () => { vibOn = !vibOn; setPref('ciftlik-titresim', vibOn); });
+const startEl = document.getElementById('start'); let playing = false; document.getElementById('playBtn').textContent = state.earned > 0 ? 'DEVAM ET' : 'OYNA';
+function startGame() { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); music.next = audioCtx.currentTime + 0.15; startEl.classList.add('hide'); setTimeout(() => startEl.remove(), 500); playing = true; welcome(); }
 document.getElementById('playBtn').addEventListener('click', startGame);
 document.getElementById('verTag').textContent = 'v' + GAME_VERSION;
 // Sürüm kontrolü: GitHub Pages / tarayıcı önbelleği eski sayfayı tutarsa yeni sürümü haber ver.
@@ -1715,9 +1752,9 @@ async function checkVersion(force) {
   } catch (e) { }
 }
 updateEl.addEventListener('click', () => { save(); location.replace(location.pathname + '?v=' + newestVer); });
-setTimeout(() => checkVersion(true), 1500);
+if (!window.KoyNative) setTimeout(() => checkVersion(true), 1500); // mağaza uygulamasını mağaza günceller
 setInterval(() => checkVersion(false), 10 * 60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(false); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !window.KoyNative) checkVersion(false); });
 const lvlFill = document.getElementById('lvlFill'), lvlTxt = document.getElementById('lvlTxt');
 const levelOf = (e) => Math.floor(Math.sqrt(e / 150)) + 1;
 let shownLvl = levelOf(state.earned);
@@ -1726,13 +1763,50 @@ function updateLevel() {
   const w = Math.round((state.earned - prev) / (next - prev) * 100) + '%'; if (lvlFill.style.width !== w) lvlFill.style.width = w; const lt = 'Sv ' + lvl; if (lvlTxt.textContent !== lt) lvlTxt.textContent = lt;
   if (lvl > shownLvl) { shownLvl = lvl; toast('🎉 Seviye ' + lvl + '!'); sfx.buy(); burst(actor().pos.clone().setY(1.5), 0xffd84d, 24, 8); burst(actor().pos.clone().setY(1.5), 0xff6b81, 16, 7); }
 }
-const musicBtn = document.getElementById('musicBtn');
-musicBtn.classList.toggle('off', !music.on);
-musicBtn.addEventListener('click', () => { music.on = !music.on; try { localStorage.setItem('ciftlik-muzik', music.on ? '1' : '0'); } catch (e) { } if (music.on) { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } musicBtn.classList.toggle('off', !music.on); });
+toggle('musicBtn', () => music.on, () => { music.on = !music.on; setPref('ciftlik-muzik', music.on); if (music.on) { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } });
+// ---------- pencereler: açıkken oyun durur (pil ve işlemci harcamaz) ----------
+const $ = (id) => document.getElementById(id), tl = (n) => Math.round(n).toLocaleString('tr-TR'), sheetEls = ['settings', 'gifts', 'offline', 'map'].map($);
+const paused = () => sheetEls.some(e => e.classList.contains('show')) || confirmEl.style.display === 'flex';
+const openSheet = (el) => { endJoy(); el.classList.add('show'); haptic(); };
+for (const el of sheetEls) if (el.id !== 'offline') el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) el.classList.remove('show'); });
+$('setBtn').addEventListener('click', () => openSheet($('settings'))); $('about').textContent = 'KÖVE GİDEM HACIM · sürüm ' + GAME_VERSION;
+if (window.KoyNative) window.KoyNative.onBack(() => { if (confirmEl.style.display === 'flex') { confirmEl.style.display = 'none'; return true; } const o = sheetEls.find(e => e.classList.contains('show')); if (!o) return false; if (o.id === 'offline') $('offBtn').click(); else o.classList.remove('show'); return true; });
+const gain = (n, txt) => { state.money += n; state.earned += n; toast(txt + '  +' + tl(n)); sfx.win(); save(); };
+// günlük ödül: art arda 7 gün, gün atlanırsa başa döner; miktar seviyeyle büyür
+const dayKey = (d = 0) => { const t = new Date(); t.setDate(t.getDate() + d); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); };
+const dayReady = () => state.day !== dayKey(), dayIdx = () => (state.day === dayKey() ? state.streak - 1 : state.day === dayKey(-1) ? state.streak : 0) % 7;
+const dayPrize = (i) => Math.round([60, 100, 160, 240, 340, 460, 1000][i] * (1 + levelOf(state.earned) * 0.4) / 10) * 10;
+const ACH = [
+  ['🌽', '100 mısır sat', 100, () => sb('corn'), 300], ['🥛', '100 süt sat', 100, () => sb('milk'), 800], ['🥚', '200 yumurta sat', 200, () => sb('egg'), 900], ['🧀', '100 peynir sat', 100, () => sb('cheese'), 2000], ['🎂', '50 kek sat', 50, () => sb('cake'), 2500],
+  ['🍎', '300 elma sat', 300, () => sb('apple'), 2500], ['🧥', '100 kazak sat', 100, () => sb('sweater'), 8000], ['🥫', '100 konserve sat', 100, () => sb('can'), 8000], ['🚚', '10 tır gönder', 10, () => state.deliveries, 2500], ['🚢', '10 gemi gönder', 10, () => state.voyages, 20000],
+  ['👨‍🌾', '6 işçi çalıştır', 6, () => state.workers, 1500], ['🗺️', 'Bütün bölgeleri aç', 3, () => +state.r1 + +state.r2 + +state.r3, 10000], ['💰', '100.000 kazan', 1e5, () => state.earned, 5000], ['👑', '1.000.000 kazan', 1e6, () => state.earned, 50000]];
+const achReady = () => ACH.filter((a, i) => !state.ach[i] && a[3]() >= a[2]).length;
+let badgeN = -1; function syncBadge() { const n = achReady() + (dayReady() ? 1 : 0); if (n !== badgeN) { badgeN = n; $('giftBadge').textContent = n; $('giftBadge').style.display = n ? 'block' : 'none'; } }
+function drawGifts() {
+  const now = dayIdx(), ready = dayReady(); $('days').innerHTML = Array.from({ length: 7 }, (_, i) => `<div class="day ${i < now || (i === now && !ready) ? 'past' : i === now ? 'now' : ''}">${i + 1}. gün<i>${i < now || (i === now && !ready) ? '✅' : i === 6 ? '🎉' : '💵'}</i><b>${tl(dayPrize(i))}</b></div>`).join('');
+  $('dayBtn').disabled = !ready; $('dayBtn').textContent = ready ? 'Bugünün ödülünü al' : 'Yarın yine gel';
+  const order = ACH.map((a, i) => ({ a, i, v: Math.min(a[2], a[3]()), got: !!state.ach[i] })).sort((x, y) => x.got - y.got || (y.v >= y.a[2]) - (x.v >= x.a[2]));
+  $('achList').innerHTML = order.map(({ a, i, v, got }) => `<div class="ach ${got ? 'done' : ''}"><i>${a[0]}</i><div class="t">${a[1]}<div class="pb"><u style="width:${v / a[2] * 100}%"></u></div></div>${got ? '✅' : v >= a[2] ? `<button data-ach="${i}">Al ${tl(a[4])}</button>` : `<em>${tl(v)}/${tl(a[2])}</em>`}</div>`).join(''); syncBadge();
+}
+$('giftBtn').addEventListener('click', () => { drawGifts(); openSheet($('gifts')); });
+$('dayBtn').addEventListener('click', () => { if (!dayReady()) return; const i = dayIdx(), n = dayPrize(i); state.streak = i + 1; state.day = dayKey(); gain(n, 'Günlük ödül'); drawGifts(); });
+$('achList').addEventListener('click', e => { const b = e.target.closest('[data-ach]'); if (!b) return; const i = +b.dataset.ach; if (state.ach[i] || ACH[i][3]() < ACH[i][2]) return; state.ach[i] = 1; gain(ACH[i][4], ACH[i][1]); drawGifts(); });
+// sen yokken: ölçülen satış hızının dörtte biri, en çok 4 saat; en az bir işçi gerekir
+const OFF_CAP = 4 * 3600; let offPay = 0;
+function offlineEarn(sec) { return state.workers > 0 && sec >= 300 ? Math.round(state.rate * 0.25 * Math.min(sec, OFF_CAP)) : 0; }
+function checkOffline() { const sec = state.lastSeen ? (Date.now() - state.lastSeen) / 1000 : 0; const n = offlineEarn(sec); state.lastSeen = Date.now(); if (n < 10 || offPay) return false; offPay = n; $('offTxt').textContent = fmtTime(Math.min(sec, OFF_CAP)) + ' boyunca işçilerin çalıştı' + (sec > OFF_CAP ? ' (en çok 4 saat sayılır)' : ''); $('offAmt').textContent = '💵 ' + tl(n); openSheet($('offline')); return true; }
+$('offBtn').addEventListener('click', () => { $('offline').classList.remove('show'); const n = offPay; offPay = 0; if (n) gain(n, 'Hoş geldin'); });
+function welcome() { if (!checkOffline() && dayReady() && state.earned > 200) { drawGifts(); openSheet($('gifts')); } if (state.playTime < 5) $('finger').style.display = 'block'; }
+document.addEventListener('visibilitychange', () => { if (!playing) return; if (document.hidden) { if (!offPay) save(); } else checkOffline(); }); addEventListener('pagehide', () => { if (playing) save(); });
+let metaT = 0; function updateMeta(dt) {
+  if ((input.x || input.z) && $('finger').style.display === 'block') $('finger').style.display = 'none';
+  salesT += dt; if (salesT >= 30) { const r = salesAcc / salesT; state.rate = state.rate ? state.rate + (r - state.rate) * 0.2 : r; salesAcc = salesT = 0; }
+  metaT -= dt; if (metaT <= 0) { metaT = 1; syncBadge(); }
+}
 const confirmEl = document.getElementById('confirm');
 document.getElementById('resetBtn').addEventListener('click', () => { confirmEl.style.display = 'flex'; });
 document.getElementById('cNo').addEventListener('click', () => { confirmEl.style.display = 'none'; });
-document.getElementById('cYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); });
+document.getElementById('cYes').addEventListener('click', () => { wipe(); });
 // ---------- görevler ----------
 const sb = (t) => (state.soldBy && state.soldBy[t]) || 0;
 const QUESTS = [
@@ -1805,7 +1879,7 @@ function showFinish() {
   document.getElementById('fLvl').textContent = 'Sv ' + levelOf(state.earned);
   finishEl.classList.add('show'); confetti(); sfx.win();
 }
-document.getElementById('fRestart').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); });
+document.getElementById('fRestart').addEventListener('click', () => { wipe(); });
 document.getElementById('fStay').addEventListener('click', () => { finishEl.classList.remove('show'); toast('Çiftlik senin, keyfini çıkar!'); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -1913,8 +1987,8 @@ if (state.r1) buildRegion1(); if (state.r2) buildRegion2(); if (state.r3) buildR
 syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 if (state.finished && !allMaxed()) state.finished = false; // eski kayıtta oyun bitmişti: yeni bölgelerle devam
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
-document.getElementById('loading').remove();
-window.__game = { version: GAME_VERSION, M1, M2, works, sheep, boats, gardeners, westCarriers, extraCarriers, get carrier() { return carrier; }, blocks, LIM, travel, PLACES, get trough3() { return trough3; }, get woolPool() { return woolPool; }, get fishPool() { return fishPool; }, get orchard() { return orchard; }, get ship() { return ship; }, get juiceW() { return juiceW; }, get weaveW() { return weaveW; }, get canW() { return canW; }, scene, camera, camYaw: CAM_YAW, get cars() { return cars; }, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkPool() { return milkPool; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkPool2() { return milkPool2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+{ const l = document.getElementById('loading'); l.classList.add('hide'); setTimeout(() => l.remove(), 400); }
+window.__game = { version: GAME_VERSION, offlineEarn, checkOffline, ACH, dayPrize, paused, save, M1, M2, works, sheep, boats, gardeners, westCarriers, extraCarriers, blocks, LIM, travel, PLACES, get trough3() { return trough3; }, get woolPool() { return woolPool; }, get fishPool() { return fishPool; }, get orchard() { return orchard; }, get ship() { return ship; }, get juiceW() { return juiceW; }, get weaveW() { return weaveW; }, get canW() { return canW; }, scene, camera, camYaw: CAM_YAW, get cars() { return cars; }, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkPool() { return milkPool; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkPool2() { return milkPool2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 // ---------- performans: 60 FPS tavanı, dinamik çözünürlük, pil modu ----------
@@ -1927,7 +2001,7 @@ function applyPerf() {
   sun.castShadow = !perf.eco; renderer.shadowMap.enabled = !perf.eco;
   if (!perf.eco && isMobile) renderer.shadowMap.needsUpdate = true;
   setDpr(Math.min(curDpr, perf.eco ? 1 : BASE_DPR)); if (!perf.eco) setDpr(BASE_DPR);
-  ecoBtn.textContent = perf.eco ? '🔋' : '⚡'; ecoBtn.classList.toggle('on', perf.eco);
+  ecoBtn.classList.toggle('on', perf.eco); ecoBtn.setAttribute('aria-pressed', perf.eco);
 }
 ecoBtn.addEventListener('click', () => { perf.eco = !perf.eco; try { localStorage.setItem('ciftlik-pil', perf.eco ? '1' : '0'); } catch (e) { } applyPerf(); toast(perf.eco ? 'Pil modu açık: 30 FPS, gölgesiz' : 'Pil modu kapalı'); });
 applyPerf();
@@ -1945,6 +2019,7 @@ function frame(now) {
   const minGap = (perf.eco ? 1000 / 30 : 1000 / 60) - 2; // 120 Hz ekranlarda her ikinci kareyi atla
   if (now - perf.lastRaf < minGap) return;
   const gap = perf.lastRaf ? now - perf.lastRaf : 16.7; perf.lastRaf = now;
+  if (paused()) { clock.getDelta(); return; }
   if (!document.hidden) perfSample(gap);
   tick(Math.min(0.05, clock.getDelta()));
 }
@@ -1974,7 +2049,7 @@ function tick(dt) {
   if (bakery) bakery.update(dt);
   if (mill) mill.update(dt); if (truck) truck.update(dt); updateQuests(dt);
   for (const pd of pads) pd.update(dt);
-  state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
+  updateMeta(dt); if (playing) state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
   updateFlights(dt); updateParticles(dt); updateFloats(dt); updatePops(dt); updateAppears(dt); updatePuffs(dt); guidance(); updateLevel();
   for (const c of cars) { c.g.position.x += c.dir * c.speed * dt; if (c.g.position.x > 42) c.g.position.x = -100; else if (c.g.position.x < -100) c.g.position.x = 42; c.g.visible = nearView(c.g.position); }
   for (const w of windmills) w.rotation.z += dt * 0.9;

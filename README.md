@@ -6,6 +6,7 @@ Oyna: https://sercanyemeni.github.io/kovHayati/
 
 ## Kaynak
 
-- `kaynak/index.src.html`: oyun kodu (model paketi hariç)
-- `kaynak/blender/`: modelleri üreten Blender Python betikleri, `koy_modelleri.blend` ve oyuna giren `models.json`
-- `python3 kaynak/build.py`: ikisini birleştirip kökteki `index.html` dosyasını üretir
+- `kaynak/index.src.html`: oyun kodu. `cd kaynak && npm i && npm run build` kökteki `index.html` dosyasını ve `mobil/www` içeriğini üretir.
+- `kaynak/blender/`: modelleri üreten Blender Python betikleri, `koy_modelleri.blend` ve `models.json`
+- `mobil/`: Android ve iOS projeleri (Capacitor)
+- `magaza/`: mağaza metinleri, görseller ve yayın adımları (`YAYIN.md`)
