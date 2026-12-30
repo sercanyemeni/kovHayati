@@ -287,6 +287,34 @@ def _(m):
     for x, y, r in ((-0.06, 0.2, .06), (0.03, 0.225, .068), (0.11, 0.185, .055)): m.ball(r, 0xe2352b, x, y, 0, sz=0.6, sub=1)
     m.ball(0.055, 0xe2352b, 0.17, -0.13, 0, sy=1.3, sz=0.7, sub=1)
     for s in (-1, 1): m.ball(0.035, 0x1b1b1b, 0.13, 0.05, s * 0.115, sub=1)
+@model('fox')  # ön +z
+def _(m):
+    O, W, K = 0xe8772e, 0xfff4e2, 0x3a2a26
+    def col(c, n):
+        if c.y < 0.2: return K
+        if c.z > 0.5 and c.y < 0.62 or (c.y < 0.4 and abs(c.x) < 0.1): return W
+        return O
+    m.blob([(0, 0.46, -0.25, 0.2), (0, 0.48, 0, 0.21), (0, 0.52, 0.2, 0.19), (0, 0.7, 0.42, 0.21), (0, 0.63, 0.62, 0.11), (0, 0.61, 0.74, 0.07)] + [(x, y, z, 0.075) for x in (-0.12, 0.12) for z in (-0.28, 0.2) for y in (0.07, 0.18, 0.3)], col, voxel=0.04, tris=900, smooth=4, inflate=1.05)
+    m.blob([(0, 0.52, -0.48, 0.1), (0, 0.6, -0.64, 0.15), (0, 0.72, -0.8, 0.16), (0, 0.86, -0.9, 0.1)], lambda c, n: W if c.z < -0.8 and c.y > 0.72 else O, voxel=0.045, tris=300, smooth=3)
+    m.ball(0.045, 0x1b1b1b, 0, 0.64, 0.82, sub=1)
+    for s in (-1, 1): m.cyl(0.085, 0.005, 0.2, O, s * 0.13, 0.95, 0.38, rz=-s * 0.18, seg=6); m.cyl(0.05, 0.004, 0.13, K, s * 0.13, 0.94, 0.42, rz=-s * 0.18, seg=5); m.ball(0.032, 0x1b1b1b, s * 0.095, 0.76, 0.6, sub=1)
+@model('chest')  # gövde; kapak ayrı, menteşe arkada
+def _(m):
+    for i in range(5): m.box(1.0, 0.115, 0.7, jit(0x9a5b2a, 0.08), 0, 0.09 + i * 0.115, 0, b=0.015)
+    for x in (-0.46, 0.46): m.box(0.1, 0.6, 0.74, 0xf2c14e, x, 0.31, 0, b=0.02)
+    m.box(1.04, 0.07, 0.74, 0xf2c14e, 0, 0.59, 0, b=0.02); m.box(0.84, 0.05, 0.56, 0xffe27a, 0, 0.62, 0, b=0); m.box(0.2, 0.22, 0.07, 0xffd84d, 0, 0.5, 0.37, b=0.03); m.ball(0.035, 0x3a2a10, 0, 0.5, 0.41, sub=1)
+@model('chestlid', ground=False)
+def _(m):
+    for i in range(6): a = pi * (i + .5) / 6; m.box(1.0, 0.07, 0.21, jit(0xa9652f, 0.08), 0, 0.3 * math.sin(a), 0.36 - 0.35 * math.cos(a), rx=(a - pi / 2), b=0.01)
+    for x in (-0.46, 0.46):
+        for i in range(6): a = pi * (i + .5) / 6; m.box(0.1, 0.09, 0.23, 0xf2c14e, x, 0.31 * math.sin(a), 0.36 - 0.36 * math.cos(a), rx=(a - pi / 2), b=0.01)
+@model('clover', ground=False)
+def _(m):
+    for i in range(4):
+        a = pi / 4 + i * pi / 2
+        for d in (-0.28, 0.28): m.ball(0.17, 0xffd23f, 0.3 * math.cos(a + d), 0.3 * math.sin(a + d), 0, sz=0.45, sub=2)
+        m.ball(0.12, 0xffe88a, 0.17 * math.cos(a), 0.17 * math.sin(a), 0, sz=0.6, sub=1)
+    m.cyl(0.03, 0.045, 0.42, 0xd99a1e, 0.05, -0.42, 0, rz=0.2, seg=6)
 # ================= ARAÇLAR =================
 @model('tractor')  # ön +z
 def _(m):

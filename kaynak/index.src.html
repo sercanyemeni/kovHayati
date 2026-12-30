@@ -95,21 +95,35 @@
   #lvl { position:absolute; left:50%; transform:translateX(-50%); top: calc(env(safe-area-inset-top) + 56px); width:170px; display:flex; align-items:center; gap:8px; }
   #lvlBar { flex:1; height:12px; border-radius:999px; background:rgba(28,36,28,.6); border:2px solid rgba(255,255,255,.25); overflow:hidden; }
   #lvlFill { height:100%; width:0%; background:linear-gradient(90deg,#8dff7a,#34c759); border-radius:999px; transition: width .3s; }
+  #combo { position:absolute; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 150px); width:92px; background:rgba(28,36,28,.78); border-radius:12px; padding:5px 9px 7px; color:#fff; font-weight:900; font-size:12px; opacity:0; transform:scale(.8); transform-origin:left top; transition:opacity .2s, transform .2s; } #combo.on { opacity:1; transform:none; }
+  #combo b { font-size:22px; line-height:1; margin-right:5px; } #combo i, #boost i { display:block; height:5px; border-radius:9px; background:#ffd84d; margin-top:4px; transform-origin:left; }
+  #combo[data-m="2"] { background:rgba(46,125,50,.9); } #combo[data-m="3"] { background:rgba(230,126,0,.92); } #combo[data-m="4"], #combo[data-m="5"], #combo[data-m="6"] { background:rgba(216,40,60,.94); }
+  #boost { position:absolute; left:50%; top: calc(env(safe-area-inset-top) + 84px); width:180px; margin-left:-90px; box-sizing:border-box; background:linear-gradient(180deg,#ffd84d,#f0a500); color:#4a2e00; font-weight:900; font-size:15px; text-align:center; border-radius:12px; padding:6px 10px 8px; display:none; } #boost i { background:#4a2e00; } #boost.last { animation: warn .4s infinite alternate; } @keyframes warn { to { background:#e53935; color:#fff; } }
+  #glow { position:fixed; inset:0; pointer-events:none; box-shadow: inset 0 0 70px 12px rgba(255,205,40,.75); opacity:0; transition:opacity .4s; }
+  #ev { position:absolute; left:0; top:0; width:46px; height:46px; border-radius:50%; background:#fff; border:3px solid #ffb300; box-sizing:border-box; display:none; align-items:center; justify-content:center; font-size:23px; box-shadow:0 4px 12px rgba(0,0,0,.3); } #ev.bad { border-color:#e53935; }
+  #perkBtn { display:none; border-color:#ffd84d; }
+  .perk { display:flex; gap:12px; align-items:center; width:100%; box-sizing:border-box; margin-top:10px; padding:13px; border:3px solid transparent; border-radius:18px; background:#fff; color:#3a2a00; font:inherit; text-align:left; cursor:pointer; box-shadow:0 4px 0 #e3d6a4; } .perk:active { transform:translateY(3px); box-shadow:none; } .perk > i { font-style:normal; font-size:36px; width:44px; text-align:center; flex:none; } .perk b { display:block; font-size:16px; } .perk span { font-size:13px; font-weight:600; color:#6b5a2a; line-height:1.3; }
+  .perk .tags { display:block; margin-top:5px; } .tag { display:inline-block; font-size:11px; font-weight:800; color:#fff !important; border-radius:99px; padding:2px 8px; margin-right:4px; } .perk.syn { border-color:#f0a500; }
+  .perk em { display:block; font-style:normal; font-size:12px; font-weight:800; color:#c46a00; margin-top:3px; }
+  #dealBar { position:relative; height:44px; border-radius:12px; background:#e7dfc4; overflow:hidden; margin-top:14px; } #dealBar u, #dealBar s, #dealBar i { position:absolute; top:0; bottom:0; left:0; } #dealBar u { background:#7ccf6a; } #dealBar s { background:#2e9e3c; } #dealBar i { width:6px; margin-left:-3px; background:#c62828; border-radius:3px; }
+  #dealMsg { text-align:center; font-weight:800; font-size:14px; min-height:20px; margin-top:10px; } #dealPush { background:linear-gradient(180deg,#ffd84d,#f0a500) !important; color:#4a2e00 !important; box-shadow:0 4px 0 #b87a00 !important; }
   #lvlTxt { color:#fff; font-weight:900; font-size:13px; text-shadow:0 2px 4px rgba(0,0,0,.4); }
 </style>
 </head>
 <body>
 <div id="loading"><img class="appicon" src="__ICON__" alt=""><div class="ldbar"><i></i></div><div id="ldTxt">Çiftlik hazırlanıyor…</div></div>
 <script>window.addEventListener("error",function(){var l=document.getElementById("ldTxt");if(l)l.textContent="Oyun açılamadı. Cihazının tarayıcısı 3D (WebGL) desteklemiyor olabilir.";});</script>
-<div id="vignette"></div>
+<div id="vignette"></div><div id="glow"></div>
 <div id="hud">
   <div id="money" class="pill"><span class="cash"></span><span id="moneyVal">0</span></div>
   <div id="lvl"><div id="lvlBar"><div id="lvlFill"></div></div><span id="lvlTxt">Sv 1</span></div>
   <div id="bag" class="pill">🎒 <span id="bagVal">0/10</span></div>
+  <div id="combo"><b>×1</b><span>kombo</span><i></i></div><div id="boost">🍀 BEREKET!<i></i></div><div id="ev"></div>
   <div id="quest"><div id="qTitle">📋 Görev</div><div id="qBar"><div id="qFill"></div></div><div id="qMeta">0/10 · 💰 60</div></div>
   <div id="btns">
     <button class="btn" id="setBtn" aria-label="Ayarlar">⚙️</button>
     <button class="btn" id="giftBtn" aria-label="Ödüller">🎁<b class="badge" id="giftBadge"></b></button>
+    <button class="btn" id="perkBtn" aria-label="Ustalık kartları">🃏<span class="badge" id="perkBadge" style="display:block"></span></button>
     <button class="btn" id="mapBtn" aria-label="Harita">🗺️</button>
   </div>
   <button id="dismount">🚶 Traktörden in</button>
@@ -133,6 +147,8 @@
   <button class="row danger" id="resetBtn"><span>↺ Oyunu sıfırla</span></button>
   <div class="fine" id="about"></div></div><button class="big" data-close>Oyuna dön</button></div></div>
 <div id="gifts" class="sheet"><div class="card"><h2>🎁 Ödüller</h2><div class="scroll"><div class="days" id="days"></div><button class="big" id="dayBtn">Bugünün ödülünü al</button><h2 style="margin-top:18px">🏅 Başarımlar</h2><div id="achList"></div></div><button class="big plain" data-close>Kapat</button></div></div>
+<div id="perk" class="sheet"><div class="card"><h2>🃏 Ustalık seç</h2><div class="scroll"><div class="fine" style="margin:0" id="perkSub"></div><div id="perkList"></div><div class="fine" id="perkHave"></div></div><button class="big plain" data-close>Sonra seç</button></div></div>
+<div id="deal" class="sheet"><div class="card"><h2>🤝 Tüccar Dayı</h2><div style="text-align:center;font-weight:700" id="dealTxt"></div><div class="prize" id="dealPot"></div><div id="dealBar"><u></u><s></s><i></i></div><div id="dealMsg"></div><button class="big" id="dealPush">BASTIR!</button><button class="big" id="dealTake">Anlaştık, sat</button></div></div>
 <div id="offline" class="sheet"><div class="card"><h2>🌙 Sen yokken</h2><div style="text-align:center;font-weight:700" id="offTxt"></div><div class="prize" id="offAmt"></div><button class="big" id="offBtn">Topla</button></div></div>
 <div id="confirm"><div class="box"><div style="font-weight:800;font-size:18px;margin-bottom:6px">Oyunu sıfırla?</div><div style="font-size:14px;color:#556">Tüm ilerleme silinir.</div><div><button class="no" id="cNo">Vazgeç</button><button class="yes" id="cYes">Sıfırla</button></div></div></div>
 
@@ -144,7 +160,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- temel kurulum ----------
 const SAVE_KEY = 'ciftlik-kosusu-v2';
-const GAME_VERSION = 26; // her yayında +1; version.json ile aynı olmalı
+const GAME_VERSION = 27; // her yayında +1; version.json ile aynı olmalı
 const PRICES = { corn: 5, milk: 20, cheese: 50, egg: 12, cake: 160, wheat: 9, flour: 40, apple: 14, juice: 65, wool: 45, sweater: 190, fish: 38, can: 150 };
 const ITEM_H = { corn: 0.27, milk: 0.5, cheese: 0.28, cash: 0.17, egg: 0.24, cake: 0.3, wheat: 0.22, flour: 0.48, apple: 0.28, juice: 0.5, wool: 0.34, sweater: 0.27, fish: 0.2, can: 0.25 };
 const SLOT = { egg: 0.25, apple: 0.25 }; // sırtta kapladığı yer: yumurta satır başına 4'lü dizilir, çeyrek yer tutar
@@ -368,7 +384,7 @@ function musicTick() {
   if (!audioCtx || !music.on || muted || audioCtx.state !== 'running') return;
   const now = audioCtx.currentTime;
   if (music.next < now - 0.05) music.next = now + 0.05;
-  while (music.next < now + 0.3) { scheduleStep(music.step, music.next); music.step = (music.step + 1) % (BARS.length * 8); music.next += STEP; }
+  while (music.next < now + 0.3) { scheduleStep(music.step, music.next); music.step = (music.step + 1) % (BARS.length * 8); music.next += boost.t > 0 ? STEP * 0.8 : STEP; }
 }
 setInterval(musicTick, 90);
 document.addEventListener('visibilitychange', () => { if (!audioCtx) return; if (document.hidden) audioCtx.suspend(); else audioCtx.resume(); });
@@ -702,6 +718,7 @@ class Tractor extends Carrier {
 const state = {
   money: 0, earned: 0, sold: 0, workers: 0, tractor: false, barn: false, cows: 0, carrier: false, fieldB: false, factory: false, coop: false, chickens: 0, bakery: false, wheatField: false, mill: false, wheatWorkers: 0, fieldC: false, barn2: false, cows2: 0, market: false, deliveries: 0, order: null, soldBy: {}, questIdx: 0,
   capLvl: 0, speedLvl: 0, workerSpdLvl: 0, tractorLvl: 0, milkLvl: 0, carrierLvl: 0, factoryLvl: 0, queueLvl: 0, bakeryLvl: 0, millLvl: 0, chickenLvl: 0, eggLvl: 0, eggPool: 0, milkPool: 0, milkPool2: 0,
+  perks: [], perkOffer: [], chestDry: 0, foxN: 0, foxWin: 0, deals: 0, bestCombo: 1,
   lastSeen: 0, rate: 0, day: '', streak: 0, ach: {},
   r1: false, r2: false, r3: false, orchard: false, juice: false, gardeners: 0, appleLvl: 0, juiceLvl: 0, queue2Lvl: 0, carriersX: 0, westCarriers: 0, wcLvl: 0, sheepPen: false, sheep: 0, woolLvl: 0, weave: false, weaveLvl: 0, fieldD: false, woolPool: 0, dock: false, boats: 0, netLvl: 0, boatLvl: 0, fishPool: 0, cannery: false, canLvl: 0, shipDeal: false, voyages: 0, cargo: null, playTime: 0, finished: false,
 };
@@ -711,6 +728,7 @@ function save() { if (resetting) return; if (playing) state.lastSeen = Date.now(
 function wipe() { resetting = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { } Promise.resolve(window.KoyNative && window.KoyNative.backup('')).finally(() => location.reload()); }
 setInterval(save, 4000);
 
+const has = (id) => state.perks.includes(id), boost = { t: 0, len: 10 };
 const player = new Human({ dress: 0xe84a5f, pants: 0x3b6fc4, hair: 0x7a4520, hat: 0xf2cf6b, tail: true }, 7.5, 10);
 // Yükseltme etkileri: her iş kolunun seviyesi buradan okunur.
 const UP = {
@@ -805,6 +823,7 @@ const CROPS = {
   wheat: { parts: { stalk: [WHEAT.stalk, mat(0xd6b55a), false], head: [WHEAT.head, mat(0xe8cb6e), true] }, sway: 0.09, y: 0.2 },
 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
+let growMul = 1; // ustalık kartları büyümeyi hızlandırabilir
 class Field {
   constructor(cx, cz, cols, rows, crop = 'corn', sp = 1.0) {
     this.crop = crop; this.cfg = CROPS[crop];
@@ -835,7 +854,7 @@ class Field {
   flush() { for (const k in this.im) this.im[k].instanceMatrix.needsUpdate = true; }
   update(dt) {
     const near = nearView(this.center); this.g.visible = near; const tree = this.cfg.tree;
-    for (const t of this.tiles) { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt / t.regrow); if (tree) { if (t.grow >= 1) t.left = UP.appleYield(); if (near || t.grow >= 1) this.setTile(t); } } if (near && !tree) this.setTile(t); }
+    for (const t of this.tiles) { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * growMul / t.regrow); if (tree) { if (t.grow >= 1) t.left = UP.appleYield(); if (near || t.grow >= 1) this.setTile(t); } } if (near && !tree) this.setTile(t); }
     if (near && (!tree || this.dirty)) { this.flush(); this.dirty = false; } // ağaçlar yalnızca değişince yazılır
   }
   ripeNear(pos, r) { let best = null, bd = r * r; for (const t of this.tiles) if (t.grow >= 1) { const d = t.world.distanceToSquared(pos); if (d < bd) { bd = d; best = t; } } return best; }
@@ -1240,7 +1259,7 @@ class Customer {
     const wants = mk.wants();
     for (const k of mk.order) { const n = mk.stores[k].count; if (n > 0) wants.push(k, k, k); if (n > 8) wants.push(k, k, k); }
     this.want = wants[Math.floor(Math.random() * wants.length)]; this.qty = 2 + Math.floor(Math.random() * 4); this.got = 0;
-    this.state = 'queue'; this.slot = -1; this.patience = 9; this.buyT = 0;
+    this.rich = has('bahsis') && Math.random() < 0.08 + 0.04 * tagN('pazar') ? 4 : 1; this.state = 'queue'; this.slot = -1; this.patience = 9; this.buyT = 0;
     this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex(EMOJI[this.want], this.qty), transparent: true, depthTest: false })); this.bubble.scale.set(1.4, 1.4, 1); this.bubble.position.set(0, 2.7, 0); this.h.g.add(this.bubble); this.bubble.visible = false;
   }
   update(dt) {
@@ -1253,7 +1272,7 @@ class Customer {
         if (st.count > 0 && this.buyT <= 0) {
           const it = st.take(); this.buyT = 0.11; this.got++; this.h.reserve(it.userData.type);
           fly(it, it.position.clone(), () => this.h.stackTopWorld(), 0.25, (m) => this.h.addItem(m), 1.0);
-          payCash(PRICES[this.want], this.mk);
+          payCash(PRICES[this.want] * this.rich, this.mk); if (this.rich > 1 && this.got === 1 && nearView(this.h.pos, 26)) floatText(this.h.pos, '🤑 ×4', 'gold');
           if (nearView(this.h.pos, 26)) sfx.pay(); state.sold++; state.soldBy[this.want] = (state.soldBy[this.want] || 0) + 1;
           if (this.got >= this.qty) this.leave(true);
         } else if (st.count === 0) { this.patience -= dt; if (this.patience <= 0) this.leave(false); }
@@ -1773,16 +1792,16 @@ let shownLvl = levelOf(state.earned);
 function updateLevel() {
   const lvl = levelOf(state.earned), prev = 150 * (lvl - 1) * (lvl - 1), next = 150 * lvl * lvl;
   const w = Math.round((state.earned - prev) / (next - prev) * 100) + '%'; if (lvlFill.style.width !== w) lvlFill.style.width = w; const lt = 'Sv ' + lvl; if (lvlTxt.textContent !== lt) lvlTxt.textContent = lt;
-  if (lvl > shownLvl) { shownLvl = lvl; toast('🎉 Seviye ' + lvl + '!'); sfx.buy(); burst(actor().pos.clone().setY(1.5), 0xffd84d, 24, 8); burst(actor().pos.clone().setY(1.5), 0xff6b81, 16, 7); }
+  if (lvl > shownLvl) { shownLvl = lvl; toast('🎉 Seviye ' + lvl + '!'); sfx.buy(); burst(actor().pos.clone().setY(1.5), 0xffd84d, 24, 8); burst(actor().pos.clone().setY(1.5), 0xff6b81, 16, 7); if (playing && perkOwed() > 0) later(openPerks, 900); }
 }
 toggle('musicBtn', () => music.on, () => { music.on = !music.on; setPref('ciftlik-muzik', music.on); if (music.on) { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } });
 // ---------- pencereler: açıkken oyun durur (pil ve işlemci harcamaz) ----------
-const $ = (id) => document.getElementById(id), tl = (n) => Math.round(n).toLocaleString('tr-TR'), sheetEls = ['settings', 'gifts', 'offline', 'map'].map($);
+const $ = (id) => document.getElementById(id), tl = (n) => Math.round(n).toLocaleString('tr-TR'), sheetEls = ['settings', 'gifts', 'offline', 'map', 'perk', 'deal'].map($);
 const paused = () => sheetEls.some(e => e.classList.contains('show')) || confirmEl.style.display === 'flex';
 const openSheet = (el) => { endJoy(); el.classList.add('show'); haptic(); };
-for (const el of sheetEls) if (el.id !== 'offline') el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) el.classList.remove('show'); });
+for (const el of sheetEls) if (el.id !== 'offline' && el.id !== 'deal') el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-close]')) el.classList.remove('show'); });
 $('setBtn').addEventListener('click', () => openSheet($('settings'))); $('about').textContent = 'KÖVE GİDEM HACIM · sürüm ' + GAME_VERSION;
-if (window.KoyNative) window.KoyNative.onBack(() => { if (confirmEl.style.display === 'flex') { confirmEl.style.display = 'none'; return true; } const o = sheetEls.find(e => e.classList.contains('show')); if (!o) return false; if (o.id === 'offline') $('offBtn').click(); else o.classList.remove('show'); return true; });
+if (window.KoyNative) window.KoyNative.onBack(() => { if (confirmEl.style.display === 'flex') { confirmEl.style.display = 'none'; return true; } const o = sheetEls.find(e => e.classList.contains('show')); if (!o) return false; if (o.id === 'offline') $('offBtn').click(); else if (o.id === 'deal') $('dealTake').click(); else o.classList.remove('show'); return true; });
 const gain = (n, txt) => { state.money += n; state.earned += n; toast(txt + '  +' + tl(n)); sfx.win(); save(); };
 // günlük ödül: art arda 7 gün, gün atlanırsa başa döner; miktar seviyeyle büyür
 const dayKey = (d = 0) => { const t = new Date(); t.setDate(t.getDate() + d); return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate(); };
@@ -1791,7 +1810,8 @@ const dayPrize = (i) => Math.round([60, 100, 160, 240, 340, 460, 1000][i] * (1 +
 const ACH = [
   ['🌽', '100 mısır sat', 100, () => sb('corn'), 300], ['🥛', '100 süt sat', 100, () => sb('milk'), 800], ['🥚', '200 yumurta sat', 200, () => sb('egg'), 900], ['🧀', '100 peynir sat', 100, () => sb('cheese'), 2000], ['🎂', '50 kek sat', 50, () => sb('cake'), 2500],
   ['🍎', '300 elma sat', 300, () => sb('apple'), 2500], ['🧥', '100 kazak sat', 100, () => sb('sweater'), 8000], ['🥫', '100 konserve sat', 100, () => sb('can'), 8000], ['🚚', '10 tır gönder', 10, () => state.deliveries, 2500], ['🚢', '10 gemi gönder', 10, () => state.voyages, 20000],
-  ['👨‍🌾', '6 işçi çalıştır', 6, () => state.workers, 1500], ['🗺️', 'Bütün bölgeleri aç', 3, () => +state.r1 + +state.r2 + +state.r3, 10000], ['💰', '100.000 kazan', 1e5, () => state.earned, 5000], ['👑', '1.000.000 kazan', 1e6, () => state.earned, 50000]];
+  ['👨‍🌾', '6 işçi çalıştır', 6, () => state.workers, 1500], ['🗺️', 'Bütün bölgeleri aç', 3, () => +state.r1 + +state.r2 + +state.r3, 10000], ['💰', '100.000 kazan', 1e5, () => state.earned, 5000], ['👑', '1.000.000 kazan', 1e6, () => state.earned, 50000],
+  ['🔥', '×4 komboya ulaş', 4, () => state.bestCombo, 1500], ['🦊', '5 tilki kovala', 5, () => state.foxWin, 3000], ['🤝', '5 pazarlık bitir', 5, () => state.deals, 3000]];
 const achReady = () => ACH.filter((a, i) => !state.ach[i] && a[3]() >= a[2]).length;
 let badgeN = -1; function syncBadge() { const n = achReady() + (dayReady() ? 1 : 0); if (n !== badgeN) { badgeN = n; $('giftBadge').textContent = n; $('giftBadge').style.display = n ? 'block' : 'none'; } }
 function drawGifts() {
@@ -1813,7 +1833,7 @@ document.addEventListener('visibilitychange', () => { if (!playing) return; if (
 let metaT = 0; function updateMeta(dt) {
   if ((input.x || input.z) && $('finger').style.display === 'block') $('finger').style.display = 'none';
   salesT += dt; if (salesT >= 30) { const r = salesAcc / salesT; state.rate = state.rate ? state.rate + (r - state.rate) * 0.2 : r; salesAcc = salesT = 0; }
-  metaT -= dt; if (metaT <= 0) { metaT = 1; syncBadge(); }
+  metaT -= dt; if (metaT <= 0) { metaT = 1; syncBadge(); syncPerkBtn(); }
 }
 const confirmEl = document.getElementById('confirm');
 document.getElementById('resetBtn').addEventListener('click', () => { confirmEl.style.display = 'flex'; });
@@ -1901,14 +1921,14 @@ const arrowM = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 10), new THREE.M
 
 // ---------- etkileşimler ----------
 const act = { harvestT: 0, dropT: 0, takeT: 0, cashT: 0 };
-function pickFrom(store, a) { const m = store.take(); a.reserve(m.userData.type); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.25, (x) => a.addItem(x), 0.9); act.takeT = 0.07; sfx.harvest(); }
+function pickFrom(store, a) { combo.hit(store.type); const m = store.take(); a.reserve(m.userData.type); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.25, (x) => a.addItem(x), 0.9); act.takeT = 0.07; sfx.harvest(); }
 function interact(dt) {
   act.harvestT -= dt; act.dropT -= dt; act.takeT -= dt; act.cashT -= dt;
   const a = actor(); const p = a.pos;
   if (tractor && !mounted && p.distanceTo(tractor.pos) < 1.7 && player.moveAmt > 0.2) mount();
   if (!a.full() && act.harvestT <= 0) {
-    const r = mounted ? UP.tractorR() : 1.05, n = mounted ? UP.tractorN() : 1; let got = 0;
-    for (const f of fields) { if (mounted && f.cfg.tree) continue; while (got < n && !a.full()) { const t = f.ripeNear(p, f.cfg.reach || r); if (!t) break; f.harvest(t, a); got++; } }
+    const on = boost.t > 0, wide = has('orak'), r = mounted ? UP.tractorR() * (on ? 1.4 : 1) : on ? 2.8 : wide ? 1.8 : 1.05, n = mounted ? UP.tractorN() * (on ? 2 : 1) : on ? 6 : wide ? 3 : 1; let got = 0;
+    for (const f of fields) { if (mounted && f.cfg.tree) continue; while (got < n && !a.full()) { const t = f.ripeNear(p, Math.max(f.cfg.reach || 0, r)); if (!t) break; f.harvest(t, a); got++; combo.hit(f.crop); if (has('ikiz') && Math.random() < 0.2 && !a.full()) { a.reserve(f.crop); fly(makeItem(f.crop), t.world.clone().setY(2), () => a.stackTopWorld(), 0.4, (m) => a.addItem(m), 2); } } }
     if (got) act.harvestT = mounted ? 0.05 : 0.055;
   }
   const dropR = mounted ? 2.6 : 1.5;
@@ -1923,7 +1943,7 @@ function interact(dt) {
   if (truck && truck.st === 'loading' && state.order && p.distanceTo(truck.zone) < dropR && a.count(state.order.type) > 0 && truck.wants(state.order.type) && act.dropT <= 0) { const m = a.takeItem(state.order.type); truck.load(m); act.dropT = 0.07; }
   if (coopFeeder && p.distanceTo(coopZone) < dropR && a.count('corn') > 0 && coopFeeder.canAccept() && act.dropT <= 0) { const m = a.takeItem('corn'); coopFeeder.receive(m, m.position.clone(), 0.25); act.dropT = 0.07; sfx.drop(); }
   if (!mounted && !a.full() && act.takeT <= 0) for (const pool of [eggPool, milkPool, milkPool2, woolPool, fishPool]) { // havuzdan süpürme: yakındaki ürünler sırta uçar
-    if (!pool || pool.count <= 0) continue; const m = pool.take(p, 1.3); if (!m) continue;
+    if (!pool || pool.count <= 0) continue; const m = pool.take(p, has('miknatis') || boost.t > 0 ? 3 : 1.3); if (!m) continue; combo.hit(pool.type);
     a.reserve(pool.type); fly(m, m.position.clone(), () => a.stackTopWorld(), 0.22, (x) => a.addItem(x), 0.9); act.takeT = 0.04; if (Math.random() < 0.3) sfx.harvest(); break;
   }
   if (factory && !mounted) {
@@ -1941,8 +1961,8 @@ function interact(dt) {
     if (!mounted && p.distanceTo(mill.outZone) < 1.6 && mill.output.count > 0 && !a.full() && act.takeT <= 0) pickFrom(mill.output, a);
   }
   for (const mk of markets) if (mk.open()) {
-    if (inRect(p, mk.zone, mounted ? 5.4 : 4.6, mounted ? 2.2 : 1.5) && act.dropT <= 0) for (const type of mk.order) if (a.count(type) > 0 && mk.stores[type].canAccept()) { const m = a.takeItem(type); mk.stores[type].receive(m, m.position.clone(), 0.22); act.dropT = SLOT[type] ? 0.022 : 0.045; sfx.drop(); break; }
-    if (!inRect(p, mk.cashZone, mounted ? 2.2 : 1.5, mounted ? 2.2 : 1.5) || mk.cash.count === 0 || act.cashT > 0) continue;
+    if (inRect(p, mk.zone, mounted ? 5.4 : 4.6, mounted ? 2.2 : 1.5) && act.dropT <= 0) for (const type of mk.order) if (a.count(type) > 0 && mk.stores[type].canAccept()) { const m = a.takeItem(type); mk.stores[type].receive(m, m.position.clone(), 0.22); act.dropT = SLOT[type] ? 0.022 : 0.045; sfx.drop(); combo.sell(type); break; }
+    const cr = has('miknatis') ? 3.2 : mounted ? 2.2 : 1.5; if (!inRect(p, mk.cashZone, cr, cr) || mk.cash.count === 0 || act.cashT > 0) continue;
     act.cashT = 0.03; const c = mk.cash.take(); const v = c.userData.value || 4;
     fly(c, c.position.clone(), () => a.g.localToWorld(tmpV2.set(0, 1.4, 0)), 0.22, (m) => { scene.remove(m); state.money += v; state.earned += v; moneyEl.classList.remove('bump'); void moneyEl.offsetWidth; moneyEl.classList.add('bump'); }, 0.9);
     sfx.coin(); if (mk.cash.count % 3 === 0) floatText(p, '+' + v, 'gold');
@@ -1983,6 +2003,134 @@ function guidance() {
   setHint(hint);
 }
 
+// ================= OYUN MEKANİKLERİ: kombo, ustalık kartları, olay yönetmeni =================
+const lvlSpan = () => 150 * (2 * levelOf(state.earned) - 1), nice = (n) => n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10; // ödüller bir seviyelik kazanca oranlanır
+// ---- kombo: durmadan çalış. Tek ürünü tekrarlamak 25 vuruştan sonra süreyi doldurmaz; çeşit ya da satış gerekir. ----
+const comboEl = $('combo'), comboN = comboEl.children[0], comboBar = comboEl.children[2];
+const combo = {
+  n: 0, t: 0, type: '', same: 0, tip: 0, cnt: 0, val: 0, st: 0, shown: -1, w: '',
+  get max() { return has('ates') ? 6 : 4; }, get len() { return has('ates') ? 9 : 5; }, get mult() { return this.t > 0 ? Math.min(this.max, 1 + Math.floor(this.n / 14)) : 1; },
+  hit(type) {
+    if (type !== this.type) { this.type = type; this.same = 0; } if (++this.same > 25) return;
+    const m0 = this.mult; this.n = this.t > 0 ? this.n + 1 : 1; this.t = this.len; const m = this.mult;
+    if (m > m0) { state.bestCombo = Math.max(state.bestCombo, m); haptic(); beep(440 * Math.pow(1.19, m), 0.18, 'triangle', 0.1, 200); floatText(actor().pos, 'KOMBO ×' + m, 'gold'); pop3(comboEl); } else if (this.n % 2 === 0) beep(420 * Math.pow(1.06, Math.min(24, this.n / 3)), 0.05, 'triangle', 0.035);
+  },
+  sell(type) { this.hit('sat:' + type); this.cnt++; this.val += PRICES[type]; this.tip += PRICES[type] * 0.1 * (this.mult - 1); this.st = 0.7; },
+  settle() { // satış bitince tek seferde öde
+    let tip = this.tip, txt = this.mult > 1 ? '🔥 Kombo' : ''; if (has('toptan') && this.cnt >= 20) { tip += this.val * (0.15 + 0.1 * tagN('hiz')); txt = '📦 Toptan'; }
+    this.tip = this.cnt = this.val = 0; tip = Math.round(tip); if (tip > 0) { state.money += tip; state.earned += tip; floatText(actor().pos, (txt || '🔥 Kombo') + ' +' + tl(tip), 'gold'); sfx.coin(); }
+  },
+  update(dt) {
+    if (this.st > 0 && (this.st -= dt) <= 0) this.settle(); if (this.t > 0 && (this.t -= dt) <= 0) { this.n = 0; this.same = 0; }
+    const on = this.t > 0 && this.n >= 5, m = on ? this.mult : 0; if (m !== this.shown) { this.shown = m; comboEl.classList.toggle('on', on); if (on) { comboN.textContent = '×' + m; comboEl.dataset.m = m; } }
+    if (on) { const w = 'scaleX(' + (Math.round(this.t / this.len * 25) / 25) + ')'; if (w !== this.w) comboBar.style.transform = this.w = w; }
+  },
+};
+function pop3(el) { if (el.animate) el.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 260); }
+// ---- ustalık kartları: her 3 seviyede üç karttan biri. Etiketler birbirini güçlendirir. ----
+const TAGS = { tarla: ['🌾 Tarla', '#4c9a3f'], hayvan: ['🐾 Hayvan', '#b0692e'], pazar: ['💰 Pazar', '#c98a00'], hiz: ['⚡ Hız', '#2f7fd1'] };
+const PERKS = {
+  orak: { i: '🌀', n: 'Geniş Orak', d: 'Yürürken üç başağı birden, daha uzaktan biçersin.', t: ['tarla', 'hiz'] },
+  ikiz: { i: '🌽', n: 'İkiz Başak', d: 'Biçtiğin her 5 üründen biri çift gelir.', t: ['tarla'] },
+  gubre: { i: '🌱', n: 'Doğal Gübre', d: 'Ekinler %25 hızlı büyür.', s: 'Her Hayvan kartı +%25', r: 'hayvan', t: ['hayvan', 'tarla'] },
+  miknatis: { i: '🧲', n: 'Mıknatıs Eldiven', d: 'Süt, yumurta, yün, balık ve parayı uzaktan çekersin.', t: ['hiz', 'hayvan'] },
+  avci: { i: '🦊', n: 'Tilki Avcısı', d: 'Tilki senden iki kat uzaktan korkar, ganimeti üç katına çıkar.', t: ['hayvan'] },
+  usta: { i: '🤝', n: 'Pazarlık Ustası', d: 'Pazarlıkta ilk hata affedilir, yeşil alan daha geniş.', t: ['pazar'] },
+  bahsis: { i: '🤑', n: 'Cömert Müşteri', d: 'Bazı müşteriler dört kat öder.', s: 'Her Pazar kartı şansı artırır', r: 'pazar', t: ['pazar'] },
+  toptan: { i: '📦', n: 'Toptan Satış', d: 'Bir seferde 20+ ürün satınca %15 prim.', s: 'Her Hız kartı prime +%10', r: 'hiz', t: ['pazar', 'hiz'] },
+  ates: { i: '🔥', n: 'Kombo Ateşi', d: 'Kombo süresi uzar, tavan ×6 olur.', t: ['hiz', 'tarla'] },
+  heybe: { i: '🎒', n: 'Dipsiz Heybe', d: 'Sırtında %30 fazla taşırsın.', s: 'Her Tarla kartı +%10', r: 'tarla', t: ['tarla', 'pazar'] },
+  ruzgar: { i: '💨', n: 'Rüzgâr Gibi', d: 'Sırtın boşken %35 hızlı koşarsın.', t: ['hiz'] },
+  yonca: { i: '🍀', n: 'Dört Yapraklı Yonca', d: 'Bereket 6 saniye uzar.', s: 'Her Hayvan kartı +1 saniye', r: 'hayvan', t: ['hayvan', 'pazar'] },
+};
+const PERK_MAX = 8, tagN = (t) => state.perks.reduce((n, id) => n + (PERKS[id] && PERKS[id].t.includes(t) ? 1 : 0), 0);
+const perkOwed = () => Math.max(0, Math.min(PERK_MAX, Math.floor(levelOf(state.earned) / 3)) - state.perks.length);
+function applyPerks() { growMul = has('gubre') ? 1 + 0.25 * tagN('hayvan') : 1; }
+function perkDeal() { // üç kart: üçü birden aynı türden olamaz; seçim yapılana kadar saklanır, yenilemekle değişmez
+  if (state.perkOffer.length === 3 && state.perkOffer.every(id => PERKS[id] && !has(id))) return state.perkOffer;
+  const left = Object.keys(PERKS).filter(id => !has(id)); let o; do { o = left.slice().sort(() => Math.random() - 0.5).slice(0, 3); } while (o.every(id => PERKS[id].t[0] === PERKS[o[0]].t[0]) && new Set(left.map(id => PERKS[id].t[0])).size > 1); return state.perkOffer = o;
+}
+let perkAt = 0; const tagHtml = (t) => `<span class="tag" style="background:${TAGS[t][1]}">${TAGS[t][0]}</span>`;
+function drawPerks() {
+  const n = perkOwed(); $('perkSub').textContent = (n > 1 ? n + ' seçim hakkın var. ' : '') + 'Birini seç, diğerleri gider.'; perkAt = performance.now();
+  $('perkList').innerHTML = perkDeal().map(id => { const p = PERKS[id], k = p.r ? tagN(p.r) : 0; return `<button class="perk ${k ? 'syn' : ''}" data-perk="${id}"><i>${p.i}</i><div><b>${p.n}</b><span>${p.d}</span>${p.s ? `<em>${p.s}${k ? ' · sende ' + k + ' var!' : ''}</em>` : ''}<div class="tags">${p.t.map(tagHtml).join('')}</div></div></button>`; }).join('');
+  $('perkHave').textContent = state.perks.length ? 'Kartların: ' + state.perks.map(id => PERKS[id] ? PERKS[id].i : '').join(' ') : '';
+}
+function openPerks() { if (perkOwed() <= 0 || paused()) return; drawPerks(); openSheet($('perk')); }
+$('perkBtn').addEventListener('click', openPerks);
+$('perkList').addEventListener('click', e => { const b = e.target.closest('[data-perk]'); if (!b || performance.now() - perkAt < 450 || perkOwed() <= 0) return; const id = b.dataset.perk; if (has(id)) return; state.perks.push(id); state.perkOffer = []; applyPerks(); sfx.win(); toast(PERKS[id].i + ' ' + PERKS[id].n + '!'); save(); syncPerkBtn(); if (perkOwed() > 0) drawPerks(); else $('perk').classList.remove('show'); });
+let perkBadgeN = -1; function syncPerkBtn() { const n = perkOwed(); if (n !== perkBadgeN) { perkBadgeN = n; $('perkBtn').style.display = n ? 'flex' : 'none'; $('perkBadge').textContent = n; } }
+// ---- bereket: 10 saniye durdurulamazsın ----
+const boostEl = $('boost'), boostBar = boostEl.children[0];
+function startBoost() { boost.len = 10 + (has('yonca') ? 6 + tagN('hayvan') : 0); boost.t = boost.len; boost.sec = 99; boostEl.style.display = 'block'; boostEl.classList.remove('last'); $('glow').style.opacity = 1; sfx.win(); toast('🍀 Bereket! Durma, topla!'); burst(actor().pos.clone().setY(1.4), 0xffd84d, 26, 9); }
+function updateBoost(dt) {
+  if (boost.t <= 0) return; boost.t -= dt; const s = Math.ceil(boost.t);
+  if (s !== boost.sec) { boost.sec = s; boostBar.style.transform = 'scaleX(' + Math.max(0, boost.t / boost.len) + ')'; if (s <= 3 && s > 0) { boostEl.classList.add('last'); beep(880, 0.09, 'square', 0.06); } }
+  if (boost.t <= 0) { boost.t = 0; boostEl.style.display = 'none'; $('glow').style.opacity = 0; beep(400, 0.3, 'triangle', 0.08, -200); }
+}
+// ---- olay yönetmeni: aynı anda tek olay, her olaydan sonra 25-40 sn nefes payı ----
+const evEl = $('ev'), FOX = { from: new THREE.Vector3(-13.6, 0, 9.5), to: new THREE.Vector3(-13.4, 0, 18.1) };
+const fun = { ev: null, rest: 40, last: '' };
+const beamGeo = new THREE.CylinderGeometry(0.55, 0.75, 7, 14, 1, true).translate(0, 3.5, 0), beamMat = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+const inBlock = (x, z, m) => blocks.some(b => Math.abs(x - b.cx) < b.w / 2 + m && Math.abs(z - b.cz) < b.d / 2 + m);
+function openSpot() { // oyuncunun düz yürüyüp varabileceği boş bir nokta
+  const p = actor().pos; for (let k = 0; k < 60; k++) {
+    const a = Math.random() * 6.283, d = rnd(5, 9), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (x < LIM.xMin + 1 || x > LIM.xMax - 1 || z < LIM.zMin + 1 || z > LIM.zMax - 1) continue;
+    if (fields.some(f => Math.abs(x - f.center.x) < 5 && Math.abs(z - f.center.z) < 5) || pads.some(q => q.g.visible && Math.abs(x - q.g.position.x) < 2.2 && Math.abs(z - q.g.position.z) < 2.2)) continue;
+    let ok = true; for (let s = 0.4; s <= d + 0.8 && ok; s += 0.4) ok = !inBlock(p.x + Math.cos(a) * s, p.z + Math.sin(a) * s, 0.55); if (ok) return new THREE.Vector3(x, 0, z);
+  } return null;
+}
+const bestStock = () => M1.order.map(t => [t, stallStores[t].count]).filter(x => x[1] >= 10).sort((x, y) => y[1] * PRICES[y[0]] - x[1] * PRICES[x[0]])[0];
+const EVENTS = {
+  chest: { w: 40, icon: '🎁', can: () => true, life: 60, make(e) { e.pos = openSpot(); if (!e.pos) return false; e.g = new THREE.Group(); e.lid = model('chestlid', 0, 0.62, -0.36); e.g.add(model('chest'), e.lid, new THREE.Mesh(beamGeo, beamMat), blobShadow(0.8)); toast('🎁 Yakında bir sandık belirdi!'); beep(700, 0.2, 'triangle', 0.08, 300); },
+    tick(e, dt, d) {
+      if (!e.open) { if (d < 1.6) { e.open = 0.001; e.life = 99; e.g.children[2].visible = false; } return; }
+      const t0 = e.open; e.open += dt; if (e.open < 1.6) { e.g.rotation.z = Math.sin(e.open * 42) * 0.05 * e.open; if (Math.floor(e.open * 6) !== Math.floor(t0 * 6)) beep(300 + e.open * 320, 0.06, 'triangle', 0.07); return; }
+      e.g.rotation.z = 0; e.lid.rotation.x = Math.max(-1.9, e.lid.rotation.x - dt * 9);
+      if (!e.paid) { e.paid = true; const big = ++state.chestDry >= 30 || Math.random() < 0.05, top = e.pos.clone().setY(1); if (big) { state.chestDry = 0; const n = nice(lvlSpan() * 1.5); gain(n, '💎 BÜYÜK İKRAMİYE!'); floatText(e.pos, '+' + tl(n), 'gold'); burst(top, 0xffd84d, 40, 11); burst(top, 0xff6b81, 30, 10); } else { const m = combo.mult, n = nice(lvlSpan() * rnd(0.05, 0.12)) * m; gain(n, m > 1 ? '🎁 Sandık ×' + m : '🎁 Sandık'); floatText(e.pos, '+' + tl(n), 'gold'); burst(top, 0xffd84d, 16, 8); } }
+      if (e.open > 3.2) return true;
+    } },
+  clover: { w: 18, icon: '🍀', can: () => state.earned > 500, life: 40, make(e) { e.pos = openSpot(); if (!e.pos) return false; e.g = new THREE.Group(); e.c = model('clover', 0, 1.1, 0); e.c.scale.setScalar(1.7); e.g.add(e.c, new THREE.Mesh(beamGeo, beamMat), blobShadow(0.5)); toast('🍀 Altın yonca! Kaybolmadan yakala'); beep(900, 0.25, 'triangle', 0.08, 400); },
+    tick(e, dt, d) { e.c.rotation.y += dt * 2.4; e.c.position.y = 1.1 + Math.sin(nowT * 3) * 0.12; if (d < 1.5) { startBoost(); return true; } } },
+  fox: { w: 24, icon: '🦊', bad: true, can: () => state.coop && state.eggPool >= 15 && actor().pos.x > -16 && actor().pos.z > -12, life: 60, make(e) {
+      const k = Math.min(10, state.foxN++); e.speed = 1.5 + k * 0.12; e.steal = Math.min(120, Math.ceil(state.eggPool * (0.15 + k * 0.02))); e.pos = FOX.from.clone(); e.st = 'warn'; e.t = 3; e.g = new THREE.Group(); e.m = model('fox'); e.m.scale.setScalar(1.15); e.bub = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex('🥚', '!'), transparent: true, depthTest: false })); e.bub.scale.set(1.3, 1.3, 1); e.bub.position.y = 2; e.g.add(e.m, e.bub, blobShadow(0.5)); toast('🦊 Tilki kümese göz dikti! Koş, kovala'); beep(620, 0.3, 'sawtooth', 0.06, -250); setTimeout(() => beep(620, 0.3, 'sawtooth', 0.06, -250), 380); },
+    tick(e, dt, d) { // uyar, yaklaş, kaz, çal; her aşama görünür
+      const go = (to, v) => { const dx = to.x - e.pos.x, dz = to.z - e.pos.z, l = Math.hypot(dx, dz); if (l < 0.2) return true; e.pos.x += dx / l * v * dt; e.pos.z += dz / l * v * dt; e.g.rotation.y = Math.atan2(dx, dz); e.m.position.y = Math.abs(Math.sin(nowT * v * 3)) * 0.09; return false; };
+      if (e.st !== 'flee' && e.st !== 'win' && d < (boost.t > 0 ? 6 : has('avci') ? 4.6 : 2.3)) { e.st = 'flee'; e.bub.visible = false; state.foxWin++; const m = combo.mult * (boost.t > 0 ? 2 : 1) * (has('avci') ? 3 : 1), n = nice(lvlSpan() * 0.07) * m; gain(n, '🦊 Tilki kaçtı' + (m > 1 ? ' ×' + m : '')); floatText(e.pos, '+' + tl(n), 'gold'); burst(e.pos.clone().setY(0.6), 0xe8772e, 14, 6); }
+      if (e.st === 'warn') { e.m.position.y = Math.abs(Math.sin(nowT * 6)) * 0.12; if ((e.t -= dt) <= 0) e.st = 'go'; }
+      else if (e.st === 'go') { if (go(FOX.to, e.speed)) { e.st = 'dig'; e.t = 3.5; e.g.rotation.y = 0.9; beep(500, 0.2, 'sawtooth', 0.06, 200); } }
+      else if (e.st === 'dig') { e.m.rotation.x = Math.sin(nowT * 22) * 0.14; e.digT = (e.digT || 0) - dt; if (e.digT <= 0) { e.digT = 0.35; puff(e.pos.clone().add(tmpV.set(0.3, 0.2, 0.4)), 0.8, 0xb58a55); } if ((e.t -= dt) <= 0) { e.st = 'win'; e.m.rotation.x = 0; e.bub.visible = false; let n = Math.min(e.steal, state.eggPool); for (let i = 0; i < n; i++) { const m = eggPool.take(tmpV.set(coop.cx, 0, coop.cz), 99); if (!m) { n = i; break; } m.removeFromParent(); } if (n) toast('🦊 Tilki ' + n + ' yumurta kaçırdı!'); sfx.cluck(); } }
+      else { e.m.rotation.x = 0; if (go(FOX.from, 8)) return true; }
+    } },
+  deal: { w: 22, icon: '🤝', can: () => !!bestStock() && actor().pos.distanceTo(stallZone) < 32, life: 50, make(e) { e.pos = new THREE.Vector3(3.9, 0, 11.4); e.h = makeHuman({ dress: 0x7a4b9a, pants: 0x3a3050, skin: 0xd9a173, hair: 0x9a9a9a, hat: 0x5a3b6b }); e.g = e.h.group; e.g.rotation.y = CAM_YAW; const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex('🤝', '!'), transparent: true, depthTest: false })); b.scale.set(1.4, 1.4, 1); b.position.y = 2.7; e.g.add(b); toast('🤝 Tüccar Dayı pazarın yanında bekliyor'); beep(520, 0.15, 'triangle', 0.08, 120); },
+    tick(e, dt, d) { e.h.armR.rotation.x = -2.4 + Math.sin(nowT * 7) * 0.35; if (e.done) return true; if (d < 1.4 && !e.seen) { const s = bestStock(); if (!s) return true; e.seen = true; mounted || endJoy(); openDeal(e, s); } } },
+};
+function startEvent(k) {
+  if (fun.ev) endEvent(); const D = EVENTS[k], e = { k, D, life: D.life }; if (D.make(e) === false) return false; e.g.position.copy(e.pos); e.pos = e.g.position; scene.add(e.g); appear(e.g); fun.ev = e; fun.last = k; evEl.textContent = D.icon; evEl.classList.toggle('bad', !!D.bad); return true;
+}
+function endEvent() { const e = fun.ev; fun.ev = null; evEl.style.display = 'none'; fun.evOn = false; if (e) { e.g.traverse(o => { if (o.isSprite) o.material.dispose(); }); scene.remove(e.g); for (let i = 0; i < 4; i++) puff(e.pos.clone().setY(0.5), 1.1); } fun.rest = rnd(25, 40); }
+function updateFun(dt) {
+  combo.update(dt); updateBoost(dt); const e = fun.ev;
+  if (!e) { if (!playing || boost.t > 0 || (fun.rest -= dt) > 0) return; const ks = Object.keys(EVENTS).filter(k => k !== fun.last && EVENTS[k].can()); let r = Math.random() * ks.reduce((n, k) => n + EVENTS[k].w, 0); for (const k of ks) if ((r -= EVENTS[k].w) <= 0) { if (!startEvent(k)) fun.rest = 4; return; } fun.last = ''; fun.rest = 5; return; }
+  const p = actor().pos, d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z); e.life -= dt; if (e.D.tick(e, dt, d) || e.life <= 0) { endEvent(); return; }
+  tmpV.set(e.pos.x, 1.4, e.pos.z).project(camera); const X = tmpV.x, Y = tmpV.y, off = Math.abs(X) > 0.95 || Math.abs(Y) > 0.9; // ekran dışındaysa kenarda yön rozeti
+  if (off !== fun.evOn) { fun.evOn = off; evEl.style.display = off ? 'flex' : 'none'; } if (off) { const k = Math.min(0.84 / Math.max(0.001, Math.abs(X)), 0.6 / Math.max(0.001, Math.abs(Y))); evEl.style.transform = `translate(${Math.round((X * k + 1) / 2 * innerWidth - 23)}px,${Math.round((1 - Y * k) / 2 * innerHeight - 23)}px)`; }
+}
+// ---- pazarlık: güvenli yol hep açık. Yeşile basınca teklif büyür, tam ortası iki katı; kaçırırsan tüccar gider (malın sende kalır). ----
+const deal = { on: false }; const DT = 5, dBar = $('dealBar').children;
+function openDeal(e, [type, cnt]) { const qty = Math.min(30, cnt); Object.assign(deal, { on: true, e, type, qty, base: Math.round(qty * PRICES[type] * 1.15), round: 0, free: has('usta') ? 1 : 0 }); deal.pot = deal.base; $('dealTxt').textContent = 'Tezgâhtaki ' + qty + ' ' + EMOJI[type] + ' için teklifi (normali ' + tl(qty * PRICES[type]) + '):'; $('dealMsg').textContent = 'Yeşilde bas: teklif büyür. Kaçırırsan gider!'; $('dealPush').style.display = ''; $('dealTake').textContent = 'Anlaştık, sat'; dealRound(); openSheet($('deal')); requestAnimationFrame(dealAnim); }
+function dealRound() { deal.half = Math.max(0.09, 0.19 - deal.round * 0.025) + (has('usta') ? 0.04 : 0); deal.per = 1.7 - deal.round * 0.17; deal.t0 = performance.now(); $('dealPot').textContent = '💵 ' + tl(deal.pot); const set = (el, h) => { el.style.left = (50 - h * 100) + '%'; el.style.width = h * 200 + '%'; }; set(dBar[0], deal.half); set(dBar[1], 0.045); }
+const dealPos = () => { const u = ((performance.now() - deal.t0) / 1000 / deal.per) % 2; return u < 1 ? u : 2 - u; };
+function dealAnim() { if (!deal.on) return; if (!deal.over) { dBar[2].style.left = dealPos() * 100 + '%'; } requestAnimationFrame(dealAnim); }
+function dealPush(pos = dealPos()) {
+  if (!deal.on || deal.over || performance.now() - deal.t0 < 250) return; const off = Math.abs(pos - 0.5); dBar[2].style.left = pos * 100 + '%';
+  if (off <= deal.half) { const perfect = off <= 0.045; deal.pot = Math.round(deal.pot * (perfect ? 1.5 : 1.22)); deal.round++; $('dealMsg').textContent = perfect ? '🎯 TAM İSABET! Teklif fırladı' : 'Güzel! Bir daha mı, sat mı?'; if (perfect) { sfx.win(); $('dealPot').animate && pop3($('dealPot')); } else beep(520 + deal.round * 90, 0.14, 'triangle', 0.1); if (deal.round >= DT) { deal.over = true; $('dealPush').style.display = 'none'; $('dealMsg').textContent = '🏆 Dayı pes etti, en yüksek teklif!'; } dealRound(); return; }
+  if (deal.free > 0) { deal.free--; $('dealMsg').textContent = '🤝 Ustalığın kurtardı, bir şansın daha var'; beep(300, 0.2, 'triangle', 0.08); deal.t0 = performance.now(); return; }
+  const miss = Math.max(1, Math.round((off - deal.half) * 100)); deal.over = true; deal.pot = 0; $('dealPot').textContent = 'Dayı kaçtı'; $('dealMsg').textContent = (miss <= 6 ? 'Kıl payı! ' : '') + 'Yeşili %' + miss + ' kaçırdın. Malın tezgâhta duruyor.'; $('dealPush').style.display = 'none'; $('dealTake').textContent = 'Tamam'; beep(260, 0.4, 'sawtooth', 0.06, -140);
+}
+$('dealPush').addEventListener('pointerdown', () => dealPush());
+$('dealTake').addEventListener('click', () => { if (!deal.on) return; deal.on = false; deal.over = false; $('deal').classList.remove('show'); deal.e.done = true; if (!deal.pot) { save(); return; } const st = stallStores[deal.type]; for (let i = 0; i < deal.qty; i++) { const m = st.take(); if (!m) break; m.removeFromParent(); } state.sold += deal.qty; state.soldBy[deal.type] = (state.soldBy[deal.type] || 0) + deal.qty; state.deals++; gain(deal.pot, '🤝 Pazarlık'); });
+
 // ---------- başlat ----------
 if (state.fieldB) { buildFieldB(); if (fieldBLock) { scene.remove(fieldBLock); fieldBLock = null; } }
 if (state.barn) buildBarn();
@@ -1996,11 +2144,11 @@ if (state.bakery) buildBakery();
 if (state.wheatField) buildWheatField();
 if (state.mill) buildMill();
 if (state.r1) buildRegion1(); if (state.r2) buildRegion2(); if (state.r3) buildRegion3();
-syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
+applyPerks(); syncWorkers(); applyUpgrades(); pads.forEach(p => p.refresh());
 if (state.finished && !allMaxed()) state.finished = false; // eski kayıtta oyun bitmişti: yeni bölgelerle devam
 camera.position.copy(player.pos).add(camOff()); camera.lookAt(player.pos);
 { const l = document.getElementById('loading'); l.classList.add('hide'); setTimeout(() => l.remove(), 400); }
-window.__game = { version: GAME_VERSION, offlineEarn, checkOffline, ACH, dayPrize, paused, save, M1, M2, works, sheep, boats, gardeners, westCarriers, extraCarriers, blocks, LIM, travel, PLACES, get trough3() { return trough3; }, get woolPool() { return woolPool; }, get fishPool() { return fishPool; }, get orchard() { return orchard; }, get ship() { return ship; }, get juiceW() { return juiceW; }, get weaveW() { return weaveW; }, get canW() { return canW; }, scene, camera, camYaw: CAM_YAW, get cars() { return cars; }, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkPool() { return milkPool; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkPool2() { return milkPool2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
+window.__game = { version: GAME_VERSION, deal, dealPush, fun, combo, boost, PERKS, perkOwed, openPerks, startEvent, startBoost, offlineEarn, checkOffline, ACH, dayPrize, paused, save, M1, M2, works, sheep, boats, gardeners, westCarriers, extraCarriers, blocks, LIM, travel, PLACES, get trough3() { return trough3; }, get woolPool() { return woolPool; }, get fishPool() { return fishPool; }, get orchard() { return orchard; }, get ship() { return ship; }, get juiceW() { return juiceW; }, get weaveW() { return weaveW; }, get canW() { return canW; }, scene, camera, camYaw: CAM_YAW, get cars() { return cars; }, checkVersion: (f) => checkVersion(f), player, state, music, makeItem, get audioCtx() { return audioCtx; }, stallStores, cashPile, pads, cows, chickens, customers, fields, farmers, UP, get trough() { return trough; }, get milkPool() { return milkPool; }, get coopFeeder() { return coopFeeder; }, get eggPool() { return eggPool; }, get tractor() { return tractor; }, get mounted() { return mounted; }, get carrier() { return carrier; }, get factory() { return factory; }, get bakery() { return bakery; }, get mill() { return mill; }, wheatWorkers, mount, dismount, get truck() { return truck; }, cows2, get trough2() { return trough2; }, get milkPool2() { return milkPool2; }, QUESTS, get driver() { return driver; }, drv, get zoom() { return zoom; }, setZoom, input, get info() { return renderer.info.render; }, get dpr() { return curDpr; }, get perf() { return perf; }, perfSample: (ms) => perfSample(ms), applyPerf: () => applyPerf(), renderer };
 
 const clock = new THREE.Clock();
 // ---------- performans: 60 FPS tavanı, dinamik çözünürlük, pil modu ----------
@@ -2039,6 +2187,7 @@ function tick(dt) {
   nowT = clock.elapsedTime;
   let dx = input.x, dz = input.z;
   if (keys.KeyW || keys.ArrowUp) dz -= 1; if (keys.KeyS || keys.ArrowDown) dz += 1; if (keys.KeyA || keys.ArrowLeft) dx -= 1; if (keys.KeyD || keys.ArrowRight) dx += 1;
+  const mv = boost.t > 0 ? 1.45 : 1; player.speed = (7.5 + state.speedLvl * 1.2) * mv * (has('ruzgar') && !player.items.length ? 1.35 : 1); player.capacity = Math.round((10 + state.capLvl * 5) * (boost.t > 0 ? 3 : 1) * (has('heybe') ? 1.3 + 0.1 * tagN('tarla') : 1)); if (tractor) tractor.speed = UP.tractorSpeed() * mv;
   const l = Math.hypot(dx, dz); if (l > 1) { dx /= l; dz /= l; }
   // joystick ekrana göre çalışır: kamera eğik olduğu için yönü kamera açısıyla dünyaya çevir
   const wx = Math.cos(CAM_YAW) * dx + Math.sin(CAM_YAW) * dz, wz = -Math.sin(CAM_YAW) * dx + Math.cos(CAM_YAW) * dz;
@@ -2061,7 +2210,7 @@ function tick(dt) {
   if (bakery) bakery.update(dt);
   if (mill) mill.update(dt); if (truck) truck.update(dt); updateQuests(dt);
   for (const pd of pads) pd.update(dt);
-  updateMeta(dt); if (playing) state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
+  updateFun(dt); updateMeta(dt); if (playing) state.playTime += dt; finishCheckT -= dt; if (finishCheckT <= 0) { finishCheckT = 1; if (!state.finished && !finishShown && allMaxed()) showFinish(); }
   updateFlights(dt); updateParticles(dt); updateFloats(dt); updatePops(dt); updateAppears(dt); updatePuffs(dt); guidance(); updateLevel();
   for (const c of cars) { c.g.position.x += c.dir * c.speed * dt; if (c.g.position.x > 42) c.g.position.x = -100; else if (c.g.position.x < -100) c.g.position.x = 42; c.g.visible = nearView(c.g.position); }
   for (const w of windmills) w.rotation.z += dt * 0.9;
